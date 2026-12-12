@@ -1,0 +1,347 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+\definecolor{geo}{HTML}{257DE0}
+\definecolor{src}{HTML}{F47230}
+\definecolor{refgray}{HTML}{9C9C9C}
+
+\title{Predicting Generalization to Unseen Classes:\\Experimental Setup and Results So Far}
+\author{Oren Sultan\\Perception Team, Google Research for Waymo}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We want a cheap way to tell which of two encoders will do better on classes it has never seen,
+using only data from the classes it was trained on. This note summarizes two experiments:
+(A) a reproduction of Experiment 2 of Chou et al.\ (ICLR 2026) on pretrained ImageNet models, and
+(B) a controlled experiment on encoders we trained on half of the CIFAR-100 classes. We compare
+source accuracy with simple geometry markers. GLUE itself is not tested yet because its official
+package is not public.
+\end{abstract}
+
+\begin{center}
+\fbox{\parbox{0.94\textwidth}{\textbf{Key takeaways}
+\begin{enumerate}
+  \item \textbf{The paper's sanity check reproduces.} For two weight versions of the same
+        architecture, the one with the higher ImageNet accuracy transfers better in only 40.6\%
+        of cases (paper: 37.2\%). With a better-conditioned linear probe it is 16.0\%.
+  \item \textbf{Source accuracy is not always unreliable.} Across different architectures that we
+        trained ourselves, it is the best selector (79.0\%) and beats every simple geometry marker.
+  \item \textbf{No simple geometry marker is a reliable replacement yet.} Per-class participation
+        ratio is the most promising (66.3\% in Experiment A), but it is only about 7 points above
+        the trivial rule ``always pick the older weights''.
+  \item \textbf{The ground truth is sensitive to the linear-probe recipe.} The paper-style probe
+        penalizes the V1 weights because their features have a larger scale. This moves every
+        number in Experiment A by about 25 points, without changing the ranking of the selectors.
+\end{enumerate}}}
+\end{center}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+ & Experiment A & Experiment B \\
+\midrule
+Encoders & 25 pretrained architectures, & 6 architectures $\times$ 2 recipes $\times$ 3 seeds, \\
+         & V1 and V2 weights (50 encoders) & trained by us (108 encoders) \\
+Seen classes & ImageNet-1k & 50 classes of CIFAR-100 \\
+Unseen classes & 7 other datasets & the other 50 classes (3 splits) \\
+Comparison & V1 vs V2, same architecture & any two encoders in a split \\
+Pairs & 175 & 1{,}232 (two test splits) \\
+Source accuracy picks the winner & 40.6\% & 79.0\% \\
+Best geometry marker & per-class PR, 66.3\% & PR, 71.1\% \\
+\bottomrule
+\end{tabular}
+\caption{The two experiments at a glance. Ground truth in both: a linear probe on the frozen
+encoder, trained and tested on the unseen classes.}
+\label{tab:overview}
+\end{table}
+
+\section{Question and evaluation}
+
+\paragraph{Setting.} Two encoders, $A$ and $B$, are trained on the same \emph{seen} classes. The
+ground truth for ``which is better on \emph{unseen} classes'' is a linear probe: freeze the
+encoder, train a linear classifier on images of the unseen classes, and measure test accuracy.
+
+\paragraph{Marker.} A marker is one number per encoder, computed from seen-class data only. It
+predicts that the encoder with the larger value wins.
+
+\paragraph{Metric.} \emph{Selection accuracy}: the share of encoder pairs for which the marker
+picks the true winner. Chance is 50\%.
+
+\paragraph{Markers compared.} Let $\lambda_i$ be the eigenvalues of the covariance of the feature
+vectors (penultimate layer) and $\sigma_i$ their singular values.
+\begin{itemize}
+  \item \textbf{Source accuracy}: test accuracy on the seen classes. The default selector.
+  \item \textbf{Participation ratio (PR)}: $(\sum_i \lambda_i)^2 / \sum_i \lambda_i^2$, over all
+        images together. Counts the directions that carry comparable variance. Needs no labels.
+  \item \textbf{Per-class PR}: PR of each class separately, centred on its own mean, averaged
+        over classes. Measures only the variation \emph{inside} a class.
+  \item \textbf{RankMe}: exponential of the entropy of the normalized singular values.
+  \item \textbf{Numerical rank}: number of $\sigma_i$ above a fraction of the largest one
+        (0.1\%, 1\%, 10\%).
+  \item \textbf{NC1} (neural collapse): within-class variation relative to between-class
+        variation.
+\end{itemize}
+
+\section{Experiment A: pretrained ImageNet models (paper's Experiment 2)}
+
+\subsection{Setup}
+\begin{itemize}
+  \item \textbf{Encoders.} 25 torchvision architectures, each with two released ImageNet weight
+        versions, V1 and V2. V2 has the higher ImageNet top-1 for all 25 (by 2.76 points on
+        average), so selecting by source accuracy always picks V2.
+  \item \textbf{Unseen classes.} 7 target datasets: DTD, FGVC Aircraft, Flowers-102, Food-101,
+        HAM10000, Oxford Pets, Stanford Cars. This gives $25 \times 7 = 175$ (V1, V2) pairs.
+  \item \textbf{Ground truth.} Linear probe on the frozen features of each target dataset, mean of
+        3 seeds, with a recipe that follows the paper's description.
+  \item \textbf{Markers.} Computed on the 50{,}000 ImageNet validation images.
+  \item \textbf{Differences from the paper.} The paper uses 20 architectures (not listed) and 9
+        datasets; we do not have iNaturalist 2018 and Places365.
+\end{itemize}
+
+\subsection{Results}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar shift=0pt, width=11cm, height=8cm, xmin=0, xmax=100, ymin=-0.6, ymax=8.6,
+  xlabel={Picks the better-transferring version (\% of pairs)},
+  ytick={0,1,2,3,4,5,6,7,8}, y dir=reverse, bar width=9pt,
+  yticklabels={Per-class PR, Per-class numerical rank 10\%, Always pick V1, Participation ratio, Numerical rank 1\%,
+               Numerical rank 10\%, ImageNet top-1 accuracy, NC1 (higher), RankMe},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\small},
+  axis lines*=left, xmajorgrids, grid style={gray!25},
+]
+\addplot[fill=geo, draw=none] coordinates {(66.3,0) (62.3,1) (49.1,3) (46.8,4) (43.4,5) (40.6,7) (37.1,8)};
+\addplot[fill=refgray, draw=none] coordinates {(59.4,2)};
+\addplot[fill=src, draw=none] coordinates {(40.6,6)};
+\draw[dashed, gray] (axis cs:50,-0.6) -- (axis cs:50,8.6);
+\end{axis}
+\end{tikzpicture}
+\caption{Experiment A, 175 pairs. Blue: geometry markers. Orange: source accuracy. Gray: trivial
+reference. Dashed line: chance. Numerical rank at 1\% gives a verdict on only 77 pairs (it is
+identical for V1 and V2 in 14 architectures). NC1 is scored as ``higher is better''; the
+opposite direction scores 59.4\%.}
+\label{fig:expA}
+\end{figure}
+
+\paragraph{Source accuracy fails.} The higher-accuracy version (V2) transfers better in 71 of 175
+pairs, 40.6\% (paper: 37.2\%, 67 of 180). Table~\ref{tab:sanity} shows that this is not an
+artefact of noise or of the probe recipe. From V1 to V2, transfer accuracy \emph{drops} by 1.26
+points on average although ImageNet accuracy rises.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+Setting & V2 transfers better \\
+\midrule
+Paper-style probe, all pairs & 71 / 175 = 40.6\% \\
+Paper-style probe, only gaps above probe-seed noise (2 SE) & 36 / 107 = 33.6\% \\
+Our standard probe, all pairs & 28 / 175 = 16.0\% \\
+\midrule
+Paper (20 architectures, 9 datasets) & 67 / 180 = 37.2\% \\
+\bottomrule
+\end{tabular}
+\caption{Selecting by ImageNet accuracy (always V2) under three evaluation settings.}
+\label{tab:sanity}
+\end{table}
+
+\paragraph{It depends on the target dataset.} V2 wins on DTD (23 of 25 architectures) and Oxford
+Pets (16), and loses on Stanford Cars (3), Flowers-102 (5), FGVC Aircraft (7), HAM10000 (7) and
+Food-101 (10). The fine-grained datasets are where V2 loses most.
+
+\paragraph{It depends on the architecture.} V2 transfers worse on average for 18 of 25
+architectures, including all 14 RegNets. The clear V2 winners are ViT-B/16 ($+8.5$ points),
+Wide-ResNet50 ($+3.7$) and EfficientNet-B1 ($+3.2$). The size of the ImageNet gain does not
+predict the transfer change (Spearman $+0.21$).
+
+\paragraph{Geometry markers (Figure~\ref{fig:expA}).}
+\begin{itemize}
+  \item Per-class PR is the best marker, 66.3\%. A marker makes one choice per architecture and
+        applies it to all 7 datasets, so no such rule can exceed 73.1\%.
+  \item Global PR (49.1\%) and RankMe (37.1\%) are at or below chance.
+  \item Numerical rank at 0.1\% saturates: it is the same for V1 and V2 in every architecture.
+  \item Numerical rank at a 10\% threshold scores 43.4\%: it is larger for V2 in 22 of 25
+        architectures, so it mostly repeats the accuracy-based choice. Its per-class version
+        scores 62.3\%.
+  \item NC1 is larger for V2 in 21 of 25 architectures. ``Higher is better'' scores 40.6\% and
+        ``lower is better'' 59.4\%, the same as always picking V1. NC1 adds no information here.
+  \item The pattern is consistent: markers computed over all classes together mostly prefer V2
+        and fail; markers computed inside each class mostly prefer V1 and do better.
+\end{itemize}
+
+\paragraph{Effect of the probe recipe.} All numbers above use the paper-style probe. With our
+standard probe (standardized features, Adam), V1 wins far more often, and every selector that
+prefers V1 scores higher (Table~\ref{tab:recipes}). The ranking of the selectors is the same
+under both recipes. Per-class PR reaches 90.9\%, but ``always pick V1'' reaches 84.0\% and the
+ceiling is 91.4\%, so its margin over the trivial rule is again about 7 points.
+
+\paragraph{Why the recipe matters.} The paper-style probe trains on raw features with Adam at
+learning rate 0.1. V1 features have a much larger norm than V2 features (27.1 against 12.1 on
+average on ImageNet validation images; larger in 24 of 25 architectures), and this step size
+underfits them. Standardizing the features removes the handicap: moving to the standard probe
+raises transfer accuracy by 5.7 points on average for V1 and by 1.3 for V2, and the gain is
+larger for V1 in all 25 architectures. The paper-style numbers are the like-for-like comparison
+with the paper; the standard-probe numbers are the better estimate of feature quality. We have
+not checked whether the paper's own code has the same sensitivity.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Selector & Paper-style probe & Standard probe \\
+\midrule
+Per-class PR                  & 66.3\% & 90.9\% \\
+Per-class numerical rank 10\% & 62.3\% & 88.0\% \\
+Always pick V1 (reference)    & 59.4\% & 84.0\% \\
+Participation ratio           & 49.1\% & 33.7\% \\
+Numerical rank 1\% (77 pairs) & 46.8\% & 19.5\% \\
+Numerical rank 10\%           & 43.4\% & 21.1\% \\
+ImageNet top-1 accuracy       & 40.6\% & 16.0\% \\
+NC1 (higher is better)        & 40.6\% & 24.0\% \\
+RankMe                        & 37.1\% & 11.4\% \\
+\midrule
+Best possible, one choice per architecture & 73.1\% & 91.4\% \\
+\bottomrule
+\end{tabular}
+\caption{Experiment A, selection accuracy on the 175 pairs under the two linear-probe recipes.}
+\label{tab:recipes}
+\end{table}
+
+\section{Experiment B: our own encoders, seen and unseen classes of CIFAR-100}
+
+\subsection{Setup}
+\begin{itemize}
+  \item \textbf{Class splits.} S1 and S2: 50 random classes seen, the other 50 unseen. S3: 10 of
+        the 20 superclasses seen, the other 10 unseen, so no unseen class has a seen sibling.
+        S1 is a development split; results are reported on S2 and S3.
+  \item \textbf{Encoders.} 6 architectures (ResNet18, ResNet50, VGG13, VGG19, MobileNet,
+        DenseNet121) $\times$ 2 training recipes $\times$ 3 seeds, trained from scratch for 100
+        epochs on the seen classes: 36 encoders per split, 108 in total. Recipe R1 is basic SGD;
+        R2 adds label smoothing and mixup/cutmix.
+  \item \textbf{Ground truth.} 50-way linear probe on the 50 unseen classes, 3 probe seeds.
+  \item \textbf{Markers.} Computed on the 5{,}000 seen-class test images.
+  \item \textbf{Pairs.} All pairs of encoders within a split whose probe gap exceeds probe-seed
+        noise (98\% of pairs).
+\end{itemize}
+
+\subsection{Results}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+ & Same architecture, & Different architecture, & All pairs \\
+Marker & R1 vs R2 (100) & same recipe (535) & (1{,}232) \\
+\midrule
+Seen-class test accuracy & 81.0\% & \textbf{82.8\%} & \textbf{79.0\%} \\
+Participation ratio      & 81.0\% & 76.8\% & 71.1\% \\
+Numerical rank (0.1\%)   & 69.0\% & 72.3\% & 70.5\% \\
+Per-class PR             & 81.0\% & 63.7\% & 67.1\% \\
+RankMe                   & 84.0\% & 66.7\% & 65.6\% \\
+NC1 (lower is better)    & 81.0\% & 60.7\% & 60.5\% \\
+\bottomrule
+\end{tabular}
+\caption{Experiment B, selection accuracy on splits S2 and S3. Bootstrap intervals are wide
+(about $\pm 10$ to $\pm 16$ points on all pairs) because each split has only 12 independent
+(architecture, recipe) candidates.}
+\label{tab:expB}
+\end{table}
+
+\paragraph{Source accuracy wins.} It is the best selector overall and across architectures
+(Table~\ref{tab:expB}). The ordering, source accuracy first and PR second, is the same on all
+three splits. Every marker is slightly worse on the far split S3 (source accuracy 76.8\%, PR
+69.8\%) than on the near split S2 (81.2\%, 72.4\%).
+
+\paragraph{The two recipes did not behave like V1 and V2.} R2 raised seen-class accuracy
+(by 2 to 3 points), unseen-class accuracy and PR together. Same-architecture pairs therefore do
+not separate the markers from the baseline.
+
+\paragraph{Near-ties in source accuracy (post-hoc).} For different architectures whose
+seen-class accuracy differs by less than 2 points (153 pairs), source accuracy is at 55.6\%,
+while numerical rank reaches 95.4\%, RankMe 86.9\% and per-class PR 83.0\%. This subset was
+chosen after seeing the results, and in most of these pairs the wider network is simply the
+better one, so we treat it as a hypothesis.
+
+\paragraph{Controls.}
+\begin{itemize}
+  \item \emph{Feature width.} RankMe and numerical rank mostly track feature width across
+        architectures. PR does not: it scores 75.1\% after projecting every encoder to 512
+        dimensions (76.8\% before).
+  \item \emph{One weak model.} VGG19 is far worse than the rest on unseen classes (33--40\%) and
+        has the lowest PR. Without it, PR falls to 65.1\% across architectures, while source
+        accuracy stays at 84.5\%.
+  \item \emph{Ground truth.} The ordering is unchanged with 10-way probes or cosine kNN.
+\end{itemize}
+
+\section{Analysis}
+
+\paragraph{1. Source accuracy can fail badly, but not always.} It is worse than chance in
+Experiment A and the best selector in Experiment B. The claim ``source accuracy is unreliable''
+holds in the paper's setting, not in general.
+
+\paragraph{2. A possible explanation, not yet confirmed.} In Experiment B the encoders differ in
+architecture, and a better architecture tends to be better at everything, so source and transfer
+accuracy move together. In Experiment A the two encoders share an architecture and differ in
+training recipe; the V2 recipe gains ImageNet accuracy while per-class PR goes down in 23 of 25
+architectures, that is, each class is squeezed into fewer directions. However, our own stronger
+recipe in Experiment B did \emph{not} hurt transfer, so this explanation is not confirmed on our
+models.
+
+\paragraph{3. No simple geometry marker is a reliable replacement yet.} Per-class PR is the most
+promising. But in Experiment A it prefers V1 in 23 of 25 architectures, and ``always pick V1''
+already scores 59.4\%. Its advantage comes from the two architectures where it correctly prefers
+V2 (ViT-B/16 and EfficientNet-B1). Global PR and RankMe do not transfer between the two
+experiments, and NC1 has no stable direction.
+
+\paragraph{4. The ground truth needs care.} In Experiment A the probe recipe changes how often V2
+wins from 40.6\% to 16.0\%. Any future comparison should fix a well-conditioned probe (standardized
+features, small learning rate) before comparing selectors, and report the trivial baseline next to
+every marker.
+
+\paragraph{5. Practical reading.} To choose between \emph{different} encoders, source accuracy is
+a reasonable first signal. The risky case is choosing between two versions of the \emph{same}
+encoder; there, within-class geometry is the most promising cheap signal we have.
+
+\section{Limitations and next steps}
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item Experiment A: 7 of 9 datasets, a model list that differs from the paper's, and a probe
+        recipe that changes the headline number (40.6\% vs 16.0\%).
+  \item Experiment B: one dataset, 6 architectures, source accuracy spread over 13 points. The
+        paper's claim concerns encoders with matched source accuracy, which this design does not
+        produce.
+  \item GLUE (effective dimension and utility) is not tested: the official package is not public
+        and our reimplementation does not reproduce the paper's reference values.
+\end{itemize}
+
+\paragraph{Proposed next steps.}
+\begin{enumerate}
+  \item \textbf{Matched source accuracy.} One architecture trained over a learning-rate $\times$
+        weight-decay grid on the seen classes, so that source accuracy is uninformative by design.
+        This is the setting in which the paper claims geometry helps, and Experiment B does not
+        cover it.
+  \item \textbf{GLUE.} Obtain the official package (access request to the authors). Features are
+        cached for both experiments, so no retraining is needed.
+  \item \textbf{Combined rule.} Test ``source accuracy first, geometry marker on near-ties'' on a
+        new split.
+  \item \textbf{Driving data.} Repeat the comparison on the new-city, new-class setting once a
+        marker passes step 1.
+\end{enumerate}
+
+\end{document}

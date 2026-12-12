@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+# cloned by setup_external.sh
+external
+# downloaded datasets
+data/hf_raw
+data/*.npz
+data/pretrained
+# checkpoints, cached features, logs (large; regenerate with the training / extraction scripts)
+experiment*/runs
+experiment*/runs_grid
+experiment*/results_grid/
+experiment*/logs/
+experiment*/logs_grid/
+experiment1_pretrained_imagenet/results/imnet_feats/

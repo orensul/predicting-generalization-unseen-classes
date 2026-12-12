@@ -1,0 +1,40 @@
+target=paper_mean: 175 arch x dataset pairs (25 archs), V2 better in 40.6%
+        marker  selection_acc   n  frac_V2_larger  dtd  fgvc_aircraft  flowers102  food101  ham10000  oxford_pets  stanford_cars
+nr1e2_avg_full           71.4  14             0.0  0.0           50.0       100.0    100.0     100.0         50.0          100.0
+    nr1e2_pair           71.4  49             0.0 14.3           85.7        85.7     85.7      85.7         42.9          100.0
+   pr_avg_pair           66.3 175             8.0 16.0           72.0        88.0     68.0      80.0         44.0           96.0
+   pr_avg_full           66.3 175             8.0 16.0           72.0        88.0     68.0      80.0         44.0           96.0
+nr1e1_avg_pair           64.9 168             4.2 12.5           70.8        87.5     66.7      79.2         41.7           95.8
+nr1e1_avg_full           62.3 175             4.0 12.0           68.0        84.0     64.0      76.0         40.0           92.0
+    nr1e1_pair           60.0 175            28.0 36.0           84.0        68.0     56.0      60.0         48.0           68.0
+      nc1_pair           59.4 175             0.0  8.0           72.0        80.0     60.0      72.0         36.0           88.0
+       pr_pair           53.1 175            44.0 36.0           76.0        52.0     64.0      52.0         40.0           52.0
+       pr_full           49.1 175            72.0 64.0           56.0        32.0     60.0      48.0         52.0           32.0
+   nr1e2_sub10           48.8  84            91.7 75.0           50.0        33.3     58.3      41.7         58.3           25.0
+    nr1e2_full           46.8  77           100.0 81.8           45.5        27.3     63.6      36.4         54.5           18.2
+   rankme_pair           45.7 175            56.0 48.0           64.0        40.0     60.0      40.0         28.0           40.0
+      pr_sub10           44.6 175            80.0 72.0           48.0        24.0     52.0      40.0         52.0           24.0
+    nr1e1_full           43.4 175            88.0 80.0           40.0        24.0     44.0      32.0         60.0           24.0
+   nr1e1_sub10           43.4 175            88.0 80.0           40.0        24.0     44.0      32.0         60.0           24.0
+ imagenet_top1           40.6 175           100.0 92.0           28.0        20.0     40.0      28.0         64.0           12.0
+      nc1_full           40.6 175            84.0 76.0           36.0        20.0     48.0      36.0         48.0           20.0
+     nc1_sub10           40.6 175            84.0 76.0           36.0        20.0     48.0      36.0         48.0           20.0
+  rankme_sub10           37.1 175            92.0 84.0           36.0        20.0     32.0      20.0         56.0           12.0
+   rankme_full           37.1 175            92.0 84.0           36.0        20.0     32.0      20.0         56.0           12.0
+      nr_sub10            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+       nr_full            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+   nr_avg_full            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+       nr_pair            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+   nr_avg_pair            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+nr1e2_avg_pair            NaN   0             NaN  NaN            NaN         NaN      NaN       NaN          NaN            NaN
+
+per-dataset mean probe acc (V1 / V2):
+version           V1     V2
+dataset                    
+dtd            66.27  69.47
+fgvc_aircraft  39.89  36.12
+flowers102     85.05  83.80
+food101        62.69  62.57
+ham10000       73.71  72.32
+oxford_pets    90.11  90.39
+stanford_cars  41.86  36.11
