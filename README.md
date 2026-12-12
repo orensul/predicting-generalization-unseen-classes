@@ -55,9 +55,22 @@ Here source accuracy is the best selector and no geometry marker beats it.
 
 ## Takeaway
 
-No marker is reliable in both settings. Source accuracy fails when the candidates differ in training
-recipe (experiment 1) and wins when they differ in architecture (experiment 2). Per-class participation
-ratio is the most consistent geometry marker, with a modest margin.
+- **Source accuracy can fail badly, but not always.** It is worse than chance in experiment 1 and the best
+  selector in experiment 2.
+- **No simple geometry marker is a reliable replacement yet.** Per-class participation ratio is the most
+  promising, but in experiment 1 it is only about 7 points above "always pick V1". Global participation
+  ratio and RankMe do not carry over between the two experiments, and NC1 has no stable direction.
+- **A possible explanation, not confirmed.** In experiment 1 the two candidates share an architecture and
+  differ in training recipe; in experiment 2 they mostly differ in architecture, and a better architecture
+  tends to be better at everything. But our own stronger recipe in experiment 2 did not hurt transfer.
+- **The ground truth depends on the probe recipe.** In experiment 1, a probe on standardised features
+  changes how often V2 wins from 40.6% to 16.0%. The ranking of the selectors stays the same.
+- **Practical reading.** To choose between different encoders, source accuracy is a reasonable first
+  signal. The risky case is two versions of the same encoder; there, within-class geometry is the most
+  promising cheap signal.
+
+GLUE is not tested in either experiment because its official package is not public. The written
+summary with all details is `docs/results_summary.tex`.
 
 ## Repository layout
 

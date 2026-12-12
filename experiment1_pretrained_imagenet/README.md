@@ -29,8 +29,15 @@ marker computed on ImageNet alone tell?
 - V2 transfers better in only 40.6% of pairs (the paper reports 37.2%), so choosing by ImageNet accuracy
   is worse than chance.
 - Each marker makes one choice per architecture, which caps any marker at 73.1%.
-- With the second probe recipe ("std") V2 is better in only 16.0% of pairs and per-class PR scores 90.9%;
-  the ranking of the selectors is the same.
+- V2 wins on DTD (23 of 25 architectures) and Oxford Pets (16) and loses on the fine-grained datasets:
+  Stanford Cars (3), Flowers-102 (5), FGVC Aircraft (7), HAM10000 (7), Food-101 (10).
+- Markers computed over all classes together mostly prefer V2 and fail; markers computed inside each
+  class mostly prefer V1 and do better.
+- The probe recipe matters. The paper-style probe trains on raw features at learning rate 0.1, which
+  underfits the V1 features because their norm is larger (27.1 against 12.1 on average). With the
+  standard probe (standardised features) V2 is better in only 16.0% of pairs; per-class PR then scores
+  90.9%, "always V1" 84.0%, and the ceiling is 91.4%. The ranking of the selectors is the same under
+  both recipes.
 - Differences from the paper: 7 of its 9 datasets (no iNaturalist, no Places365), 25 architectures
   instead of its 20 (its exact list is not published), and no GLUE.
 

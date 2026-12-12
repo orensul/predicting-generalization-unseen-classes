@@ -31,6 +31,12 @@ features for the other half, and can a marker computed on the seen classes tell?
 - When two different architectures are within 2 points of source accuracy (153 pairs), source accuracy
   is near chance (55.6%) and numerical rank, RankMe and per-class PR score 83-95%. This subset was
   chosen after seeing the results and is confounded with feature width; it is not a finding yet.
+- Feature width: RankMe and numerical rank mostly track feature width across architectures.
+  Participation ratio does not (75.1% after projecting every encoder to 512 dimensions, 76.8% before).
+- One weak model: VGG19 is far worse than the rest on unseen classes (33-40%) and has the lowest
+  participation ratio. Without it, participation ratio falls to 65.1% across architectures while source
+  accuracy stays at 84.5%.
+- The ordering is unchanged with 10-way probes or cosine kNN as ground truth, and on all three splits.
 - The full tables, including S1, seed-averaged candidates, selection regret and Spearman correlations,
   are in `results/summary_acc50_test.md`.
 
