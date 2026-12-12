@@ -5,8 +5,6 @@ import numpy as np, torch, torch.nn as nn
 HERE = os.path.dirname(os.path.abspath(__file__))      # .../training
 EXP = os.path.dirname(HERE)                             # experiment directory: runs/, results/, logs/ live here
 ROOT = os.path.dirname(EXP)                             # repository root: data/, external/
-sys.path.insert(0, os.path.join(ROOT, "external", "ood-generalization-geometry"))
-from models import build_model  # noqa: E402
 
 MEAN = (0.5071, 0.4865, 0.4409); STD = (0.2673, 0.2564, 0.2762)   # CIFAR-100
 ARCHS = ["ResNet18", "ResNet50", "VGG13", "VGG19", "MobileNet", "DenseNet121"]
@@ -55,6 +53,10 @@ def head(model):
 
 
 def make_model(arch, n_classes):
+    # CIFAR model definitions of the Chou et al. repository (cloned by setup_external.sh); imported here so that
+    # the probing and analysis scripts, which only need the paths and splits above, work without it
+    sys.path.insert(0, os.path.join(ROOT, "external", "ood-generalization-geometry"))
+    from models import build_model
     m = build_model(arch, dataset="cifar")
     name, lin = head(m)
     assert "." not in name
