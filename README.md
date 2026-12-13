@@ -65,11 +65,18 @@ of 224).
 | Selector | Type | Selection accuracy |
 |---|---|---|
 | Per-class participation ratio | Method (geometry marker) | **66.3%** |
+| Per-class numerical rank, 10% threshold | Method (geometry marker) | 62.3% |
 | Participation ratio, global | Method (geometry marker) | 49.1% |
+| Numerical rank, global, 10% threshold | Method (geometry marker) | 43.4% |
 | NC1 | Method (geometry marker) | 40.6% (59.4% with the opposite sign) |
 | RankMe | Method (geometry marker) | 37.1% |
+| Numerical rank, 0.1% threshold (global and per class) | Method (geometry marker) | no decision: identical for V1 and V2 in all 25 architectures |
+| GLUE | Method (geometry marker) | not run: the official package is not public |
 | ImageNet top-1 accuracy (always picks V2) | **Baseline (source accuracy)** | 40.6% |
 | Always pick V1 | Trivial reference | 59.4% |
+
+Numerical rank at the 0.1% threshold of the Markers table cannot separate the two versions, so it is
+also reported at a looser 10% threshold (singular values above 10% of the largest).
 
 **The source-accuracy baseline points the wrong way.** V2 has the higher ImageNet accuracy in every
 architecture, so choosing by source accuracy means always picking V2. But V2 gives the better
