@@ -12,11 +12,11 @@ unseen classes? Chance is 50%.
 
 | Marker | What it measures | Source |
 |---|---|---|
-| Participation ratio (PR), global and per class | effective number of feature dimensions | Chou et al., ICLR 2026, App. B.3 |
-| RankMe | entropy-based effective rank | Garrido et al., ICML 2023 |
-| Neural collapse (NC1) | within-class spread relative to between-class spread | Harun et al., ICML 2025; Chou et al. |
-| Numerical rank | singular values above 0.1% of the largest | Chou et al. |
-| GLUE (effective dimension, radius, utility) | geometry of class manifolds | Chou et al.; reimplemented, **not used in the two experiments** (see `methods/`) |
+| Participation ratio (PR), global and per class | effective number of feature dimensions | [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879), App. B.3 |
+| RankMe | entropy-based effective rank | [Garrido et al., ICML 2023](https://arxiv.org/abs/2210.02885) |
+| Neural collapse (NC1) | within-class spread relative to between-class spread | [Harun et al., ICML 2025](https://arxiv.org/abs/2502.10691); [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879) |
+| Numerical rank | singular values above 0.1% of the largest | [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879) |
+| GLUE (effective dimension, radius, utility) | geometry of class manifolds | [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879); reimplemented, **not used in the two experiments** (see `methods/`) |
 
 ## Experiment 1: pretrained ImageNet models
 
