@@ -18,6 +18,22 @@ unseen classes? Chance is 50%.
 | Numerical rank | singular values above 0.1% of the largest | [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879) |
 | GLUE (effective dimension, radius, utility) | geometry of class manifolds | [Chou et al., ICLR 2026](https://arxiv.org/abs/2603.01879); reimplemented, **not used in the two experiments** (see `methods/`) |
 
+### Global and per-class participation ratio
+
+Both use the same formula; they differ in which features it is applied to.
+
+Participation ratio (PR) takes the eigenvalues λ of the feature covariance and computes
+(Σλ)² / Σλ². It counts how many directions the features effectively spread over: if all variance
+lies along one direction PR is 1, and if it is spread evenly over k directions PR is k.
+
+| | Computed on | What it measures |
+|---|---|---|
+| Global PR | all features together, centred on the overall mean | how many dimensions the encoder uses to lay out the whole dataset; dominated by the differences between classes |
+| Per-class PR | each class separately, centred on that class's own mean, then averaged over the classes | how many dimensions a single class still varies over; the differences between classes are removed |
+
+A per-class value cannot exceed the number of images in the class minus one (49 for the 50 ImageNet
+validation images per class).
+
 ## Experiment 1: pretrained ImageNet models
 
 25 torchvision architectures, each with two weight versions (V1 and V2). Markers on the 50,000
@@ -86,6 +102,13 @@ below the 50% of a coin flip.
 pairs. Because V1 wins most pairs, the rule "always pick V1", which uses no information, already
 scores 59.4%, so that is the fair comparison rather than 50%. Per-class PR is larger for V1 in 23 of
 the 25 architectures, so it behaves almost like that rule, and its gain over it is about 7 points.
+
+**Global and per-class PR disagree.** Global PR is larger for V2 in 18 of the 25 architectures and
+scores 49.1%; per-class PR is larger for V2 in only 2 and scores 66.3%. V2 weights spread the class
+centres over more dimensions but squeeze each class into fewer. A plausible reading, not tested here:
+the stronger V2 recipe discards within-class variation that ImageNet labels do not need, and
+fine-grained downstream tasks such as car models or aircraft variants rely on that variation, so the
+encoder that keeps more of it (V1) transfers better.
 
 ## Experiment 2: our own encoders, seen and unseen CIFAR-100 classes
 
