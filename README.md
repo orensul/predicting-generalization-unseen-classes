@@ -78,6 +78,19 @@ of 224).
 | FGVC-Aircraft | aircraft variants | 100 |
 | HAM10000 | skin lesion types | 7 |
 
+**How unseen are these datasets?** This is an assumption, not something we checked.
+- The V1 and V2 weights are trained on the ImageNet-1k training set only, according to torchvision, so
+  the images of the 7 datasets were not used in training. We did not search for duplicate images.
+- The classes are only partly new. ImageNet-1k contains about 120 dog breeds and a few cat breeds, so
+  much of Oxford-IIIT Pets is effectively seen. It also has some food, flower, car and aircraft
+  categories, at a coarser level than the downstream labels. HAM10000 and DTD are the clearest cases
+  of new classes.
+- `vit_b_16` V2 (SWAG) was pretrained on a large set of Instagram images before ImageNet fine-tuning;
+  what that set contained is not known to us.
+
+Experiment 1 is therefore transfer to new datasets (a new domain and mostly finer or different
+classes), not strictly unseen classes. Experiment 2 holds out classes by construction.
+
 | Selector | Selection accuracy |
 |---|---|
 | Per-class participation ratio | **66.3%** |
