@@ -46,6 +46,28 @@ run).
 - Differences from the paper: 7 of its 9 datasets (no iNaturalist, no Places365), 25 architectures
   instead of its 20 (its exact list is not published), and no GLUE.
 
+## Global and per-class participation ratio
+
+Both use the same formula; they differ in which features it is applied to.
+
+Participation ratio (PR) takes the eigenvalues λ of the feature covariance and computes
+(Σλ)² / Σλ². It counts how many directions the features effectively spread over: if all variance
+lies along one direction PR is 1, and if it is spread evenly over k directions PR is k.
+
+| | Computed on | What it measures |
+|---|---|---|
+| Global PR | all 50,000 ImageNet validation features together, centred on the overall mean | how many dimensions the encoder uses to lay out the whole dataset; dominated by the differences between classes |
+| Per-class PR | each class's 50 images separately, centred on that class's own mean, then averaged over the 1,000 classes | how many dimensions a single class still varies over; the differences between classes are removed |
+
+With 50 images per class, a per-class value cannot exceed 49.
+
+**They disagree here.** Global PR is larger for V2 in 18 of the 25 architectures and scores 49.1%;
+per-class PR is larger for V2 in only 2 and scores 66.3%. V2 weights spread the class centres over
+more dimensions but squeeze each class into fewer. A plausible reading, not tested here: the stronger
+V2 recipe discards within-class variation that ImageNet labels do not need, and fine-grained
+downstream tasks such as car models or aircraft variants rely on that variation, so the encoder that
+keeps more of it (V1) transfers better.
+
 ## Steps
 
 ```bash
