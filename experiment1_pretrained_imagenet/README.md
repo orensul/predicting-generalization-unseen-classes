@@ -18,13 +18,18 @@ marker computed on ImageNet alone tell?
 
 | Selector | Selection accuracy | V2 larger in |
 |---|---|---|
-| Per-class participation ratio | 66.3% | 2 / 25 architectures |
+| Per-class participation ratio | **66.3%** | 2 / 25 architectures |
 | Per-class numerical rank (10% threshold) | 62.3% | 1 / 25 |
-| Always V1 (reference) | 59.4% | |
 | Participation ratio, global | 49.1% | 18 / 25 |
-| NC1 (higher = better) | 40.6% | 21 / 25 |
-| ImageNet top-1 | 40.6% | 25 / 25 |
+| Numerical rank, global (10% threshold) | 43.4% | 22 / 25 |
+| NC1 | 40.6% (59.4% with the opposite sign) | 21 / 25 |
 | RankMe | 37.1% | 23 / 25 |
+| Baseline: ImageNet top-1 accuracy (always picks V2) | 40.6% | 25 / 25 |
+| Trivial reference: always pick V1 | 59.4% | |
+
+Left out because they give no result here: numerical rank at the 0.1% threshold (identical for V1 and
+V2 in all 25 architectures, so it makes no choice; the 10% threshold is used instead) and GLUE (not
+run).
 
 - V2 transfers better in only 40.6% of pairs (the paper reports 37.2%), so choosing by ImageNet accuracy
   is worse than chance.

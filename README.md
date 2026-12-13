@@ -62,21 +62,20 @@ of 224).
 | FGVC-Aircraft | aircraft variants | 100 |
 | HAM10000 | skin lesion types | 7 |
 
-| Selector | Type | Selection accuracy |
-|---|---|---|
-| Per-class participation ratio | Method (geometry marker) | **66.3%** |
-| Per-class numerical rank, 10% threshold | Method (geometry marker) | 62.3% |
-| Participation ratio, global | Method (geometry marker) | 49.1% |
-| Numerical rank, global, 10% threshold | Method (geometry marker) | 43.4% |
-| NC1 | Method (geometry marker) | 40.6% (59.4% with the opposite sign) |
-| RankMe | Method (geometry marker) | 37.1% |
-| Numerical rank, 0.1% threshold (global and per class) | Method (geometry marker) | no decision: identical for V1 and V2 in all 25 architectures |
-| GLUE | Method (geometry marker) | not run: the official package is not public |
-| ImageNet top-1 accuracy (always picks V2) | **Baseline (source accuracy)** | 40.6% |
-| Always pick V1 | Trivial reference | 59.4% |
+| Selector | Selection accuracy |
+|---|---|
+| Per-class participation ratio | **66.3%** |
+| Per-class numerical rank (10% threshold) | 62.3% |
+| Participation ratio, global | 49.1% |
+| Numerical rank, global (10% threshold) | 43.4% |
+| NC1 | 40.6% (59.4% with the opposite sign) |
+| RankMe | 37.1% |
+| Baseline: ImageNet top-1 accuracy (always picks V2) | 40.6% |
+| Trivial reference: always pick V1 | 59.4% |
 
-Numerical rank at the 0.1% threshold of the Markers table cannot separate the two versions, so it is
-also reported at a looser 10% threshold (singular values above 10% of the largest).
+Left out because they give no result here: numerical rank at the 0.1% threshold of the Markers table
+(identical for V1 and V2 in all 25 architectures, so it makes no choice; the 10% threshold is used
+instead) and GLUE (not run).
 
 **The source-accuracy baseline points the wrong way.** V2 has the higher ImageNet accuracy in every
 architecture, so choosing by source accuracy means always picking V2. But V2 gives the better
@@ -94,14 +93,14 @@ the 25 architectures, so it behaves almost like that rule, and its gain over it 
 3 seeds x 3 class splits). Markers on seen-class test images. Ground truth: 50-way linear probe on the
 other 50 classes. 1,232 pairs on the two test splits.
 
-| Selector | Type | Selection accuracy |
-|---|---|---|
-| Participation ratio | Method (geometry marker) | 71.1% |
-| Numerical rank | Method (geometry marker) | 70.5% |
-| Per-class participation ratio | Method (geometry marker) | 67.1% |
-| RankMe | Method (geometry marker) | 65.6% |
-| NC1 (lower is better) | Method (geometry marker) | 60.5% |
-| Seen-class test accuracy | **Baseline (source accuracy)** | **79.0%** |
+| Selector | Selection accuracy |
+|---|---|
+| Participation ratio | 71.1% |
+| Numerical rank | 70.5% |
+| Per-class participation ratio | 67.1% |
+| RankMe | 65.6% |
+| NC1 (lower is better) | 60.5% |
+| Baseline: seen-class test accuracy | **79.0%** |
 
 Here the source-accuracy baseline is the best selector and no geometry marker beats it.
 
