@@ -20,21 +20,66 @@ unseen classes? Chance is 50%.
 
 ## Experiment 1: pretrained ImageNet models
 
-25 torchvision architectures, each with two weight versions (V1 and V2; V2 has higher ImageNet
-accuracy in all 25). Markers on the 50,000 ImageNet validation images. Ground truth: linear probes on
-7 downstream datasets. 175 (architecture, dataset) pairs. No training.
+25 torchvision architectures, each with two weight versions (V1 and V2). Markers on the 50,000
+ImageNet validation images. Ground truth: linear probes on 7 downstream datasets. 25 x 7 = 175
+(architecture, dataset) pairs. No training.
 
-| Selector | Selection accuracy |
+**The 25 architectures** (torchvision names):
+
+| Family | Models |
 |---|---|
-| Per-class participation ratio | **66.3%** |
-| Always pick V1 (trivial reference) | 59.4% |
-| NC1 | 40.6% (59.4% with the opposite sign) |
-| ImageNet top-1 accuracy (always picks V2) | 40.6% |
-| RankMe | 37.1% |
-| Participation ratio, global | 49.1% |
+| ResNet | `resnet50`, `resnet101`, `resnet152` |
+| ResNeXt | `resnext50_32x4d`, `resnext101_32x8d` |
+| Wide ResNet | `wide_resnet50_2`, `wide_resnet101_2` |
+| RegNetX | `regnet_x_400mf`, `regnet_x_800mf`, `regnet_x_1_6gf`, `regnet_x_3_2gf`, `regnet_x_8gf`, `regnet_x_16gf`, `regnet_x_32gf` |
+| RegNetY | `regnet_y_400mf`, `regnet_y_800mf`, `regnet_y_1_6gf`, `regnet_y_3_2gf`, `regnet_y_8gf`, `regnet_y_16gf`, `regnet_y_32gf` |
+| EfficientNet | `efficientnet_b1` |
+| MobileNet | `mobilenet_v2`, `mobilenet_v3_large` |
+| Vision Transformer | `vit_b_16` |
 
-Source accuracy is misleading here: the more accurate weights transfer worse in 59% of pairs. Per-class
-PR is the best marker, but only 7 points above "always V1".
+**V1 and V2** are two sets of ImageNet-1k weights for the same architecture; only the training recipe
+differs.
+
+| Version | Weights | Training |
+|---|---|---|
+| V1 | `IMAGENET1K_V1` | the original recipe |
+| V2 | `IMAGENET1K_V2` | the newer torchvision recipe: longer training, stronger augmentation, label smoothing and other changes |
+
+V2 has the higher ImageNet top-1 accuracy in all 25 architectures, by 0.3 to 4.7 points (2.8 on
+average). One exception to the naming: `vit_b_16` has no `IMAGENET1K_V2`, so its V2 is
+`IMAGENET1K_SWAG_E2E_V1`, which also differs in pretraining data and input size (384 pixels instead
+of 224).
+
+**The 7 downstream datasets:**
+
+| Dataset | Content | Classes |
+|---|---|---|
+| Flowers-102 | flower species | 102 |
+| Stanford Cars | car make, model and year | 196 |
+| Oxford-IIIT Pets | cat and dog breeds | 37 |
+| Food-101 | dishes | 101 |
+| DTD | textures | 47 |
+| FGVC-Aircraft | aircraft variants | 100 |
+| HAM10000 | skin lesion types | 7 |
+
+| Selector | Type | Selection accuracy |
+|---|---|---|
+| Per-class participation ratio | Method (geometry marker) | **66.3%** |
+| Participation ratio, global | Method (geometry marker) | 49.1% |
+| NC1 | Method (geometry marker) | 40.6% (59.4% with the opposite sign) |
+| RankMe | Method (geometry marker) | 37.1% |
+| ImageNet top-1 accuracy (always picks V2) | **Baseline (source accuracy)** | 40.6% |
+| Always pick V1 | Trivial reference | 59.4% |
+
+**The source-accuracy baseline points the wrong way.** V2 has the higher ImageNet accuracy in every
+architecture, so choosing by source accuracy means always picking V2. But V2 gives the better
+downstream probe in only 40.6% of the 175 pairs; V1 wins the other 59.4%. The baseline is therefore
+below the 50% of a coin flip.
+
+**The best marker has a small real margin.** Per-class participation ratio is right in 66.3% of
+pairs. Because V1 wins most pairs, the rule "always pick V1", which uses no information, already
+scores 59.4%, so that is the fair comparison rather than 50%. Per-class PR is larger for V1 in 23 of
+the 25 architectures, so it behaves almost like that rule, and its gain over it is about 7 points.
 
 ## Experiment 2: our own encoders, seen and unseen CIFAR-100 classes
 
@@ -42,16 +87,16 @@ PR is the best marker, but only 7 points above "always V1".
 3 seeds x 3 class splits). Markers on seen-class test images. Ground truth: 50-way linear probe on the
 other 50 classes. 1,232 pairs on the two test splits.
 
-| Selector | Selection accuracy |
-|---|---|
-| Seen-class test accuracy | **79.0%** |
-| Participation ratio | 71.1% |
-| Numerical rank | 70.5% |
-| Per-class participation ratio | 67.1% |
-| RankMe | 65.6% |
-| NC1 (lower is better) | 60.5% |
+| Selector | Type | Selection accuracy |
+|---|---|---|
+| Participation ratio | Method (geometry marker) | 71.1% |
+| Numerical rank | Method (geometry marker) | 70.5% |
+| Per-class participation ratio | Method (geometry marker) | 67.1% |
+| RankMe | Method (geometry marker) | 65.6% |
+| NC1 (lower is better) | Method (geometry marker) | 60.5% |
+| Seen-class test accuracy | **Baseline (source accuracy)** | **79.0%** |
 
-Here source accuracy is the best selector and no geometry marker beats it.
+Here the source-accuracy baseline is the best selector and no geometry marker beats it.
 
 ## Takeaway
 
