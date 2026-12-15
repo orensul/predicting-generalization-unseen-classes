@@ -140,6 +140,25 @@ other 50 classes. 1,232 pairs on the two test splits.
 
 Here the source-accuracy baseline is the best selector and no geometry marker beats it.
 
+## Experiment 3: versions of one encoder, seen and unseen classes of nuImages and nuScenes
+
+The same architecture trained from scratch with 24 settings (epochs x learning rate x weight decay x
+recipe) on object crops of 18 of the 23 driving classes; 3 architectures (ResNet18, VGG16, ViT-S) x 3 seeds
+x 3 class splits, 647 encoders on nuImages and 648 on nuScenes. Markers on seen-class crops of the val
+images. Ground truth: 5-way linear probe on the 5 unseen classes with 5 labelled crops per class. Pairs are
+two versions of the same architecture, on the two test splits.
+
+| Selector | nuImages, ResNet18 | nuImages, all three | nuScenes, ResNet18 | nuScenes, all three |
+|---|---|---|---|---|
+| RankMe | **89.3%** | **94.7%** | 84.2% | 90.6% |
+| Per-class numerical rank | 88.1% | 91.2% | **87.2%** | 89.1% |
+| Per-class participation ratio | 79.5% | 89.5% | 84.6% | **91.4%** |
+| Baseline: seen-class test accuracy | 58.3% | 83.3% | 53.6% | 77.2% |
+
+For ResNet18 the rank markers select at 80-89% and seen-class accuracy is near chance. For VGG16 and ViT-S
+seen-class accuracy selects almost perfectly (95-100%), because the grid contains failed trainings for
+them. Details and limits: `experiment3_nuimages_unseen_classes/README.md`.
+
 ## Takeaway
 
 - **Source accuracy can fail badly, but not always.** It is worse than chance in experiment 1 and the best
@@ -169,7 +188,8 @@ summary with all details is `docs/results_summary.tex`.
 | `data/` | dataset download scripts (no data is stored in git) |
 | `experiment1_pretrained_imagenet/` | models, linear probing, markers, analysis, results |
 | `experiment2_cifar100_unseen_classes/` | training, linear probing, analysis, results |
-| `app/` | Streamlit app that shows the results of both experiments |
+| `experiment3_nuimages_unseen_classes/` | crop extraction, training, linear probing, analysis, results |
+| `app/` | Streamlit app that shows the results of the three experiments |
 
 Every directory has its own README.
 
