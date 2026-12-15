@@ -7,6 +7,7 @@ external
 data/hf_raw
 data/*.npz
 data/pretrained
+data/nuimages_crops
 # checkpoints, cached features, logs (large; regenerate with the training / extraction scripts)
 experiment*/runs
 experiment*/runs_grid
@@ -14,3 +15,6 @@ experiment*/results_grid/
 experiment*/logs/
 experiment*/logs_grid/
 experiment1_pretrained_imagenet/results/imnet_feats/
+data/nuscenes_crops
+experiment*/runs_nuscenes
+experiment*/logs_nuscenes/
