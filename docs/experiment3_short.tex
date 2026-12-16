@@ -249,8 +249,17 @@ Dashed line: random chance (20\%).}
 \label{fig:perclass}
 \end{figure}
 
-\textbf{Takeaway:} when new classes are a different type of object, seen-class accuracy is a misleading way to choose an
-encoder. RankMe and per-class numerical rank are more reliable, and need no labels from the new classes.
+\textbf{Takeaways}
+\begin{itemize}
+  \item \textbf{How to choose an encoder (Table~\ref{tab:results}, main result):} seen-class accuracy is a good guide only when the new
+        classes resemble the seen ones (81\%). For a new type of object it is misleading (18--29\%), while RankMe and
+        per-class numerical rank still pick the better encoder in 74--89\% of the pairs, without any data from the new
+        classes.
+  \item \textbf{Why the choice matters (Figure~\ref{fig:probe}):} with the same architecture and data, the configuration
+        changes unseen-class accuracy by 12--14 points at $k = 5$. The worst one can be no better than an untrained network.
+  \item \textbf{What stays difficult (Figure~\ref{fig:perclass}):} truck and debris remain hard even with 200 labelled crops
+        (55--64\%), while construction worker, traffic cone and bicycle rack reach 81--95\%.
+\end{itemize}
 
 \textbf{Limits:} one architecture, one new-type split, and two datasets from the same domain. RankMe was not a good
 selector in Experiments 1 and 2.

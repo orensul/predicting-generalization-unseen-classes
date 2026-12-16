@@ -365,6 +365,18 @@ the 3 seeds, $k = 5$).}
 RankMe is at 84\% on nuImages but at chance (48\%) on nuScenes, so it does not solve this case on both
 datasets. These pairs are few, so the numbers are over all pairs of encoders, also from different seeds.
 
+\section{Takeaways}
+\begin{itemize}
+  \item \textbf{How to choose an encoder (Table~\ref{tab:main}, main result):} source-class accuracy is a good guide only when the new
+        classes resemble the source ones (81\%). For a new type of object it is misleading (18--29\%), while RankMe and
+        per-class numerical rank still pick the better encoder in 74--89\% of the pairs, without any data from the new
+        classes.
+  \item \textbf{Why the choice matters (Figure~\ref{fig:probe}):} with the same architecture and data, the configuration
+        changes unseen-class accuracy by 12--14 points at $k = 5$. The worst one can be no better than an untrained network.
+  \item \textbf{What stays difficult (Figure~\ref{fig:perclass}):} truck and debris remain hard even with 200 labelled crops
+        (55--64\%), while construction worker, traffic cone and bicycle rack reach 81--95\%.
+\end{itemize}
+
 \section{Limits}
 \begin{itemize}[itemsep=0pt]
   \item The results are for ResNet18 only. VGG16 and ViT-S were trained on the same grid, and there the
