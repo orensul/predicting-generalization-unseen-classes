@@ -58,6 +58,8 @@ nuImages and 122k from nuScenes.
         decays ($5\cdot10^{-4}$, 0) $\times$ 2 training recipes $= \mathbf{24}$. Recipe R1 is cross-entropy; R2 is
         R1 + label smoothing + mixup / cutmix.
   \item \textbf{Encoders:} 24 configurations $\times$ 3 seeds $\times$ 2 splits $= \mathbf{144}$ per dataset.
+        Each encoder is trained on about 49k--61k crops of the 18 seen classes
+        (at most 10k per class), depending on the dataset and split.
 \end{itemize}
 
 \textbf{Ground truth (which encoder is really better):} freeze the encoder and train a linear classifier on its

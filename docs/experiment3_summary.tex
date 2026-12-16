@@ -74,7 +74,8 @@ New type & barrier, debris, pushable / pullable object, traffic cone, bicycle ra
 \paragraph{Encoders.} 144 ResNet18 encoders per dataset, trained from scratch: 24 settings $\times$ 3 seeds
 $\times$ 2 splits. The settings are 5, 20 or 60 epochs $\times$ learning rate 0.1 or 0.01 $\times$ weight decay
 $5\!\cdot\!10^{-4}$ or 0 $\times$ recipe R1 (cross-entropy) or R2 (R1 + label smoothing + mixup / cutmix).
-All runs use SGD with momentum 0.9, a cosine schedule and batch size 128. VGG16 and ViT-S were trained on
+All runs use SGD with momentum 0.9, a cosine schedule and batch size 128. Each encoder is trained on about 49k--61k crops of the 18 source classes
+(at most 10k per class), depending on the dataset and split. VGG16 and ViT-S were trained on
 the same grid and are not shown here (see Limits).
 
 \paragraph{Ground truth.} A 5-way few-shot linear probe on the frozen features of the unseen classes.
