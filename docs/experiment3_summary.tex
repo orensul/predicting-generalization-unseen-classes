@@ -1,0 +1,380 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\intextsep}{8pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{0pt}
+
+\definecolor{cgreen}{HTML}{0B9E8A}
+\definecolor{cblue}{HTML}{257DE0}
+\definecolor{corange}{HTML}{F47230}
+\definecolor{cpurple}{HTML}{8E5BD0}
+\definecolor{cred}{HTML}{C0392B}
+\definecolor{probeblue}{HTML}{257DE0}
+\definecolor{probeorange}{HTML}{F47230}
+\definecolor{geo}{HTML}{257DE0}
+\definecolor{geotwo}{HTML}{0B9E8A}
+\definecolor{src}{HTML}{F47230}
+
+\title{\vspace{-1.2cm}Experiment 3: Versions of ResNet18 on nuImages and nuScenes\\[2pt]
+\large Setup and Results per Class Split}
+\author{Oren Sultan\\Perception Team, Google Research for Waymo}
+\date{\vspace{-0.3cm}December 2026}
+
+\raggedbottom
+\begin{document}
+\maketitle
+\vspace{-0.7cm}
+
+\section{Question}
+
+We train ResNet18 several times with different training settings, on 18 of the 23 object classes of a
+driving dataset (the \emph{source} classes). Which version gives the better frozen features for the 5
+classes it never saw, and can we tell from the source classes alone? The baseline is to pick the version
+with the higher accuracy on the source classes. We compare it with geometry markers.
+
+\section{Setup}
+
+\paragraph{Data.} Object crops of nuImages (2D boxes, the same 23 classes as nuScenes). We use boxes
+with a short side of at least 40 pixels and resize them to $64 \times 64$. Encoders are trained on
+crops of the official train images and everything is scored on crops of the val images; the two share
+no drives. The whole experiment is repeated on nuScenes, where each 3D box is projected into the six
+camera images (visibility at least 60\%, at most 10 crops per object, drives split 80/20).
+
+\paragraph{Class splits.} Two choices of the 5 unseen classes (Table~\ref{tab:splits}); the other 18 classes are
+the source classes. \emph{Random} draws 5 of the 15 classes that have enough crops for a probe, so the unseen
+classes resemble source classes. \emph{New type} holds out all movable and static objects, so the encoder sees
+no class of that kind in training. A source-class crop is removed if an unseen-class object covers more than
+5\% of it, so the encoder does not see unseen objects in training.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Split & Unseen classes \\
+\midrule
+Random & construction worker, bicycle rack, car, motorcycle, truck \\
+New type & barrier, debris, pushable / pullable object, traffic cone, bicycle rack \\
+\bottomrule
+\end{tabular}
+\caption{Class splits.}
+\label{tab:splits}
+\end{table}
+
+\paragraph{Encoders.} 144 ResNet18 encoders per dataset, trained from scratch: 24 settings $\times$ 3 seeds
+$\times$ 2 splits. The settings are 5, 20 or 60 epochs $\times$ learning rate 0.1 or 0.01 $\times$ weight decay
+$5\!\cdot\!10^{-4}$ or 0 $\times$ recipe R1 (cross-entropy) or R2 (R1 + label smoothing + mixup / cutmix).
+All runs use SGD with momentum 0.9, a cosine schedule and batch size 128. VGG16 and ViT-S were trained on
+the same grid and are not shown here (see Limits).
+
+\paragraph{Ground truth.} A 5-way few-shot linear probe on the frozen features of the unseen classes.
+The probe gets $k = 5$ labelled crops per class (20 random draws, the same for every encoder) and is
+scored on all unseen-class crops of the val images. The score is balanced accuracy; chance is 20\%.
+The same probe is also run for $k = 1$ to $200$.
+
+\paragraph{Selectors.} One number per encoder, computed on source-class crops of the val images:
+\begin{itemize}
+  \item \textbf{Baseline: source-class accuracy.} Accuracy of the encoder, with its own classifier, on the
+        18 classes it was trained on. The version with the higher accuracy is picked.
+  \item \textbf{Geometry markers:} participation ratio and numerical rank (over all crops, and per class),
+        and RankMe. Definitions are those of Experiment 2. Higher is better for all of them.
+        Numerical rank is the number of singular values of the centred feature matrix that are at least
+        $\tau = 10^{-3}$ (0.1\%) of the largest one; the per-class version is computed inside each class and
+        averaged. The markers use at most 500 crops per class and skip classes with fewer than 50.
+  \item \textbf{Majority vote:} each of the five geometry markers votes for one of the two versions, and the version with
+        more votes is picked. The baseline does not vote. All votes count equally; a tied vote (possible when a
+        marker has the same value for both versions) counts as half correct.
+\end{itemize}
+
+\paragraph{Score.} Pairwise selection accuracy: for two encoders of the same split and training seed with
+different settings, does the selector pick the one with the higher unseen-class accuracy? Chance is 50\%. A pair
+counts only if its gap in unseen-class accuracy is larger than training-seed noise
+($|\text{gap}| > 2\sqrt{2}\,s$, with $s$ the standard deviation between seeds of one setting). The score
+is computed for each of the 3 seeds separately, and we report the average $\pm$ standard deviation over
+seeds. The standard deviation shows the variation between training seeds only, not the uncertainty that comes from
+the choice of the 24 settings.
+
+\section{Results}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{l cc c cc}
+\toprule
+ & \multicolumn{2}{c}{nuImages} & & \multicolumn{2}{c}{nuScenes} \\
+\cmidrule{2-3}\cmidrule{5-6}
+Selector & Random & New type & & Random & New type \\
+\midrule
+Baseline: source-class accuracy & 81.2 $\pm$ 3.6 & 17.7 $\pm$ 13.4 & & 80.8 $\pm$ 5.1 & 28.8 $\pm$ 3.6 \\
+RankMe & \textbf{89.4} $\pm$ 3.1 & 87.7 $\pm$ 5.6 & & 94.7 $\pm$ 1.0 & 74.4 $\pm$ 3.6 \\
+Per-class numerical rank ($\tau = 10^{-3}$) & 86.1 $\pm$ 4.2 & \textbf{88.8} $\pm$ 3.8 & & 92.3 $\pm$ 1.3 & \textbf{81.8} $\pm$ 3.2 \\
+Per-class participation ratio & 84.3 $\pm$ 2.3 & 70.3 $\pm$ 6.3 & & 95.7 $\pm$ 0.9 & 75.0 $\pm$ 3.3 \\
+Numerical rank ($\tau = 10^{-3}$) & 70.5 $\pm$ 8.7 & 68.4 $\pm$ 15.5 & & 75.5 $\pm$ 6.7 & 63.2 $\pm$ 0.5 \\
+Participation ratio & 83.0 $\pm$ 5.0 & 52.3 $\pm$ 7.4 & & 94.0 $\pm$ 1.0 & 53.7 $\pm$ 6.3 \\
+\midrule
+Majority vote of the five geometry markers & 87.9 $\pm$ 3.1 & 81.1 $\pm$ 3.3 & & \textbf{96.5} $\pm$ 0.4 & 74.7 $\pm$ 3.7 \\
+\midrule
+Counted pairs per seed (of 276) & 154 & 93 & & 140 & 155 \\
+\bottomrule
+\end{tabular}
+\caption{Selection accuracy (\%) per class split, ResNet18, $k = 5$: average $\pm$ standard deviation over the
+3 training seeds. With 24 settings there are $24 \cdot 23 / 2 = 276$ pairs per seed; counted pairs are
+averages over seeds. $\tau$: threshold of the numerical rank, relative to the largest singular
+value. Bold: best average of the column.}
+\label{tab:main}
+\end{table}
+
+\paragraph{Random split: the baseline works.} Source-class accuracy picks the better version in 81\% of the
+pairs on both datasets. RankMe is higher (89\% and 95\%), but this is not a clear win: 95\% bootstrap
+intervals over the settings overlap on both datasets.
+
+\paragraph{New-type split: the baseline fails.} Source-class accuracy picks the better version in only
+18\% (nuImages) and 29\% (nuScenes) of the pairs, so the versions that fit the source classes best tend to
+be the worse ones on the unseen classes. This holds for every seed: the baseline never gets above 33\%.
+Per-class numerical rank is at 89\% and 82\% and RankMe at 88\% and 74\%, and neither falls below 70\% for
+any seed. The result also holds with recipe R1 only (12 settings): on this split the baseline is at 7\% (nuImages)
+and 29\% (nuScenes) and RankMe at 83\% and 78\%.
+
+\paragraph{Majority vote of the geometry markers is solid but rarely the best.} It beats the baseline in all four
+columns (88\% and 96\% on the random split, 81\% and 75\% on the new-type split). It has the best average only on the
+random split of nuScenes, by less than 1 point. On the new-type split it is below per-class numerical rank on both
+datasets, because the two participation ratios and the numerical rank, which are weaker there, also vote.
+
+\paragraph{All versions are properly trained.} Source-class accuracy ranges over 63--93\% on nuImages and
+52--86\% on nuScenes, and every setting is above raw pixels on the unseen classes. The versions differ in
+how they fit, not in whether they fit.
+
+\paragraph{Probe accuracy against $k$.} The linear probe improves steadily with more labelled crops (Figure~\ref{fig:probe}): the mean of
+the 24 configurations rises from 38--42\% at $k = 1$ to 55--60\% at $k = 5$ and 73--79\% at $k = 200$. The choice of
+configuration matters: the best and the worst differ by 12--14 points at $k = 5$, and still by 4--9 points at $k = 200$.
+On average, training adds 7--17 points over an untrained ResNet-18 at $k = 5$, but on the new-type split of nuScenes
+the worst configuration is no better than the untrained network.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 2, horizontal sep=1.1cm, vertical sep=1.1cm, ylabels at=edge left, xlabels at=edge bottom},
+  width=0.5\textwidth, height=4.3cm,
+  xmode=log, log basis x=10, xmin=0.9, xmax=225,
+  xtick={1,2,5,10,20,50,100,200}, xticklabels={1,2,5,10,20,50,100,200},
+  xlabel={$k$ (labelled crops per unseen class)}, ylabel={Unseen-class acc.\ (\%)},
+  ymin=14, ymax=84, ytick={20,40,60,80},
+  grid=major, grid style={gray!20},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize}, title style={font=\small, yshift=-3pt},
+  every axis plot/.append style={thick, mark size=1.6pt, mark options={solid}},
+]
+\nextgroupplot[title={nuImages, random}, legend to name=probelegend, legend columns=3,
+  legend style={font=\footnotesize, draw=none, /tikz/every even column/.append style={column sep=8pt}}]
+\addplot[probeblue, mark=*] coordinates {(1,47.8)(2,56.0)(5,64.8)(10,69.2)(20,72.8)(50,75.7)(100,77.4)(200,78.8)};
+\addlegendentry{Best configuration}
+\addplot[gray, mark=triangle*] coordinates {(1,42.0)(2,51.1)(5,59.6)(10,64.5)(20,68.6)(50,72.3)(100,74.4)(200,76.2)};
+\addlegendentry{Mean of the 24 configurations}
+\addplot[probeorange, mark=square*] coordinates {(1,36.0)(2,42.9)(5,52.3)(10,57.5)(20,61.5)(50,65.1)(100,67.6)(200,69.5)};
+\addlegendentry{Worst configuration}
+\addplot[cgreen, mark=diamond*] coordinates {(1,29.4)(2,34.0)(5,42.6)(10,46.9)(20,50.9)(50,54.6)(100,57.5)(200,60.2)};
+\addlegendentry{Untrained ResNet-18}
+\addplot[black, dashed, thin, mark=none] coordinates {(0.9,20)(225,20)};
+\addlegendentry{Random chance (20\%)}
+\nextgroupplot[title={nuImages, new type}]
+\addplot[probeblue, mark=*] coordinates {(1,40.8)(2,52.6)(5,62.2)(10,67.1)(20,70.9)(50,76.2)(100,78.3)(200,80.7)};
+\addplot[gray, mark=triangle*] coordinates {(1,40.0)(2,48.6)(5,57.8)(10,63.4)(20,68.3)(50,74.0)(100,76.8)(200,79.1)};
+\addplot[probeorange, mark=square*] coordinates {(1,34.2)(2,41.7)(5,50.4)(10,56.5)(20,63.3)(50,70.5)(100,74.1)(200,76.9)};
+\addplot[cgreen, mark=diamond*] coordinates {(1,31.2)(2,36.6)(5,47.5)(10,54.3)(20,59.6)(50,65.0)(100,68.3)(200,71.1)};
+\addplot[black, dashed, thin, mark=none] coordinates {(0.9,20)(225,20)};
+\nextgroupplot[title={nuScenes, random}]
+\addplot[probeblue, mark=*] coordinates {(1,44.5)(2,53.7)(5,61.1)(10,65.8)(20,69.1)(50,71.8)(100,73.7)(200,75.4)};
+\addplot[gray, mark=triangle*] coordinates {(1,40.4)(2,49.6)(5,56.6)(10,61.3)(20,65.1)(50,68.5)(100,70.9)(200,72.9)};
+\addplot[probeorange, mark=square*] coordinates {(1,36.1)(2,42.1)(5,49.5)(10,53.7)(20,58.0)(50,62.0)(100,65.0)(200,67.1)};
+\addplot[cgreen, mark=diamond*] coordinates {(1,29.9)(2,37.2)(5,44.0)(10,48.0)(20,51.4)(50,54.6)(100,57.5)(200,59.9)};
+\addplot[black, dashed, thin, mark=none] coordinates {(0.9,20)(225,20)};
+\nextgroupplot[title={nuScenes, new type}]
+\addplot[probeblue, mark=*] coordinates {(1,42.0)(2,50.0)(5,59.7)(10,65.1)(20,70.2)(50,75.1)(100,77.0)(200,78.8)};
+\addplot[gray, mark=triangle*] coordinates {(1,37.9)(2,46.2)(5,54.8)(10,60.9)(20,66.2)(50,71.2)(100,74.0)(200,76.1)};
+\addplot[probeorange, mark=square*] coordinates {(1,31.9)(2,39.2)(5,45.3)(10,52.4)(20,56.9)(50,63.8)(100,67.4)(200,69.6)};
+\addplot[cgreen, mark=diamond*] coordinates {(1,31.1)(2,40.0)(5,48.2)(10,52.5)(20,57.7)(50,63.0)(100,66.0)(200,68.9)};
+\addplot[black, dashed, thin, mark=none] coordinates {(0.9,20)(225,20)};
+\end{groupplot}
+\end{tikzpicture}
+
+\pgfplotslegendfromname{probelegend}
+\caption{Linear-probe accuracy on the 5 unseen classes against the number of labelled crops per class $k$, for
+ResNet-18 trained from scratch on the source classes (3 seeds per configuration). Best and worst configuration are
+chosen by their accuracy at $k = 5$ in each panel and then followed over all $k$. Untrained: the
+ResNet-18 keeps its random weights and only the linear classifier is trained on the $k$ crops (mean of 3 initializations).}
+\label{fig:probe}
+\end{figure}
+
+\paragraph{Which classes are difficult.} The average hides large differences between the unseen classes (Figure~\ref{fig:perclass}).
+On the random split, truck is the hardest (40--41\% at $k = 5$, 55--61\% at $k = 200$), followed by car at $k = 200$; the two are
+often confused with each other. On the new-type split, debris is the hardest at $k = 5$ (33--39\%); at $k = 200$ it is still
+at 62--64\%, level with pushable/pullable object on nuScenes (61\%). Construction worker, bicycle rack and traffic cone reach
+81--95\% at $k = 200$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 2, horizontal sep=1.1cm, vertical sep=1.1cm, ylabels at=edge left, xlabels at=edge bottom},
+  width=0.5\textwidth, height=5.2cm,
+  xmode=log, log basis x=10, xmin=0.9, xmax=225,
+  xtick={1,2,5,10,20,50,100,200}, xticklabels={1,2,5,10,20,50,100,200},
+  xlabel={$k$ (labelled crops per unseen class)}, ylabel={Accuracy on the class (\%)},
+  ymin=10, ymax=100, ytick={20,40,60,80,100},
+  grid=major, grid style={gray!20},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize}, title style={font=\small, yshift=-3pt},
+  legend columns=3, legend cell align=left,
+  legend style={font=\footnotesize, draw=none, at={(0.5,-0.33)}, anchor=north, /tikz/every even column/.append style={column sep=5pt}},
+  every axis plot/.append style={thick, mark size=1.6pt},
+]
+\nextgroupplot[title={nuImages, random}]
+\addplot[cblue, mark=*] coordinates {(1,63.1)(2,74.7)(5,82.6)(10,83.3)(20,84.4)(50,87.0)(100,88.0)(200,88.6)};
+\addplot[cgreen, mark=triangle*] coordinates {(1,40.1)(2,47.9)(5,60.5)(10,70.2)(20,79.6)(50,84.4)(100,86.3)(200,87.6)};
+\addplot[cpurple, mark=diamond*] coordinates {(1,41.1)(2,53.7)(5,61.4)(10,67.1)(20,71.1)(50,74.7)(100,77.0)(200,78.8)};
+\addplot[corange, mark=square*] coordinates {(1,33.9)(2,44.5)(5,52.5)(10,56.0)(20,56.3)(50,59.0)(100,62.4)(200,65.3)};
+\addplot[cred, mark=pentagon*] coordinates {(1,31.4)(2,34.7)(5,40.8)(10,45.9)(20,51.6)(50,56.2)(100,58.7)(200,60.7)};
+\addplot[black, dashed, thin, mark=none, forget plot] coordinates {(0.9,20)(225,20)};
+\nextgroupplot[title={nuImages, new type}]
+\addplot[cgreen, mark=triangle*] coordinates {(1,44.8)(2,65.1)(5,76.6)(10,83.9)(20,89.5)(50,92.9)(100,94.3)(200,95.2)};
+\addplot[corange, mark=square*] coordinates {(1,67.0)(2,72.8)(5,81.2)(10,82.9)(20,84.2)(50,87.4)(100,88.9)(200,90.1)};
+\addplot[cpurple, mark=diamond*] coordinates {(1,25.9)(2,35.0)(5,44.7)(10,52.2)(20,60.2)(50,68.5)(100,72.6)(200,76.1)};
+\addplot[cblue, mark=*] coordinates {(1,33.6)(2,36.7)(5,47.8)(10,53.4)(20,58.8)(50,65.4)(100,69.0)(200,72.1)};
+\addplot[cred, mark=pentagon*] coordinates {(1,28.8)(2,33.3)(5,38.5)(10,44.5)(20,48.9)(50,55.7)(100,59.0)(200,62.1)};
+\addplot[black, dashed, thin, mark=none, forget plot] coordinates {(0.9,20)(225,20)};
+\nextgroupplot[title={nuScenes, random}]
+\addplot[cblue, mark=*] coordinates {(1,61.1)(2,73.1)(5,81.6)(10,83.5)(20,84.6)(50,84.3)(100,85.2)(200,85.8)};
+\addlegendentry{construction worker}
+\addplot[cgreen, mark=triangle*] coordinates {(1,38.6)(2,49.1)(5,60.5)(10,67.8)(20,72.5)(50,77.3)(100,79.7)(200,81.3)};
+\addlegendentry{bicycle rack}
+\addplot[cpurple, mark=diamond*] coordinates {(1,34.9)(2,46.4)(5,49.5)(10,56.9)(20,61.7)(50,67.4)(100,71.3)(200,74.5)};
+\addlegendentry{motorcycle}
+\addplot[corange, mark=square*] coordinates {(1,39.3)(2,45.8)(5,51.6)(10,54.0)(20,56.8)(50,61.2)(100,65.0)(200,68.0)};
+\addlegendentry{car}
+\addplot[cred, mark=pentagon*] coordinates {(1,28.2)(2,33.4)(5,39.9)(10,44.0)(20,49.7)(50,52.2)(100,53.5)(200,54.7)};
+\addlegendentry{truck}
+\addplot[black, dashed, thin, mark=none, forget plot] coordinates {(0.9,20)(225,20)};
+\nextgroupplot[title={nuScenes, new type}]
+\addplot[cgreen, mark=triangle*] coordinates {(1,44.6)(2,55.5)(5,71.6)(10,78.5)(20,85.2)(50,88.5)(100,90.2)(200,91.4)};
+\addlegendentry{bicycle rack}
+\addplot[corange, mark=square*] coordinates {(1,49.8)(2,64.8)(5,70.7)(10,76.3)(20,79.2)(50,82.3)(100,84.2)(200,85.8)};
+\addlegendentry{traffic cone}
+\addplot[cblue, mark=*] coordinates {(1,33.3)(2,41.7)(5,50.8)(10,59.0)(20,65.5)(50,71.2)(100,74.9)(200,77.6)};
+\addlegendentry{barrier}
+\addplot[cred, mark=pentagon*] coordinates {(1,24.5)(2,27.7)(5,32.8)(10,40.2)(20,47.1)(50,56.0)(100,60.3)(200,64.4)};
+\addlegendentry{debris}
+\addplot[cpurple, mark=diamond*] coordinates {(1,37.6)(2,41.1)(5,48.1)(10,50.4)(20,54.0)(50,58.0)(100,60.1)(200,61.3)};
+\addlegendentry{pushable/pullable}
+\addplot[black, dashed, thin, mark=none, forget plot] coordinates {(0.9,20)(225,20)};
+\end{groupplot}
+\end{tikzpicture}
+\caption{The same linear probe, shown for each unseen class (mean of the 24 configurations, 3 seeds each). The average of
+the five lines in a panel is the mean line of Figure~\ref{fig:probe}. Each legend holds for both
+panels above it.
+Dashed line: random chance (20\%).}
+\label{fig:perclass}
+\end{figure}
+
+\paragraph{Selection accuracy against $k$.} Figure~\ref{fig:shots} repeats the comparison for 1 to 200 labelled
+crops per unseen class (average over seeds). On the random split the baseline improves with $k$ and passes RankMe at $k = 50$ on nuImages and
+$k = 100$ on nuScenes. On the new-type split it stays far behind both rank markers at every $k$, and reaches
+at most 61\%.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 2, horizontal sep=1.1cm, vertical sep=1.2cm, ylabels at=edge left, xlabels at=edge bottom},
+  width=0.5\textwidth, height=4.3cm,
+  xmode=log, log basis x=10,
+  xtick={1,2,5,10,20,50,100,200}, xticklabels={1,2,5,10,20,50,100,200},
+  xlabel={$k$ (labelled crops per unseen class)}, ylabel={Selection accuracy (\%)},
+  ymin=0, ymax=105, ytick={0,25,50,75,100},
+  grid=major, grid style={gray!20},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+]
+\nextgroupplot[title={nuImages, random}, legend to name=shotslegend, legend columns=3,
+  legend style={font=\footnotesize, draw=none, /tikz/every even column/.append style={column sep=10pt}}]
+\addplot[src, mark=triangle*] coordinates {(1,72.5)(2,81.7)(5,81.2)(10,82.4)(20,86.3)(50,92.1)(100,94.5)(200,94.5)};
+\addlegendentry{Baseline: source-class accuracy}
+\addplot[geo, mark=*] coordinates {(1,80.7)(2,83.1)(5,89.4)(10,90.2)(20,87.8)(50,84.9)(100,81.5)(200,80.3)};
+\addlegendentry{RankMe}
+\addplot[geotwo, mark=square*] coordinates {(1,83.8)(2,83.6)(5,86.1)(10,84.4)(20,82.2)(50,79.6)(100,76.7)(200,75.8)};
+\addlegendentry{Per-class numerical rank}
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\nextgroupplot[title={nuImages, new type}]
+\addplot[src, mark=triangle*] coordinates {(1,17.6)(2,13.2)(5,17.7)(10,24.1)(20,32.7)(50,35.7)(100,46.2)(200,60.5)};
+\addplot[geo, mark=*] coordinates {(1,64.9)(2,74.2)(5,87.7)(10,92.6)(20,97.5)(50,97.3)(100,99.6)(200,99.6)};
+\addplot[geotwo, mark=square*] coordinates {(1,80.0)(2,83.6)(5,88.8)(10,93.4)(20,98.8)(50,99.4)(100,100.0)(200,100.0)};
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\nextgroupplot[title={nuScenes, random}]
+\addplot[src, mark=triangle*] coordinates {(1,70.5)(2,84.6)(5,80.8)(10,81.9)(20,84.5)(50,87.3)(100,91.0)(200,92.2)};
+\addplot[geo, mark=*] coordinates {(1,88.9)(2,90.1)(5,94.7)(10,95.3)(20,92.6)(50,91.4)(100,86.9)(200,86.4)};
+\addplot[geotwo, mark=square*] coordinates {(1,95.9)(2,91.0)(5,92.3)(10,92.6)(20,91.3)(50,89.5)(100,86.2)(200,85.8)};
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\nextgroupplot[title={nuScenes, new type}]
+\addplot[src, mark=triangle*] coordinates {(1,22.5)(2,23.1)(5,28.8)(10,33.9)(20,39.0)(50,43.3)(100,43.4)(200,45.8)};
+\addplot[geo, mark=*] coordinates {(1,60.1)(2,71.2)(5,74.4)(10,81.2)(20,84.2)(50,84.6)(100,86.4)(200,88.1)};
+\addplot[geotwo, mark=square*] coordinates {(1,72.5)(2,80.0)(5,81.8)(10,86.3)(20,88.4)(50,89.8)(100,90.2)(200,91.1)};
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\end{groupplot}
+\end{tikzpicture}
+
+\pgfplotslegendfromname{shotslegend}
+\caption{Selection accuracy against $k$, ResNet18, per class split, average over the 3 seeds.
+Dashed line: chance.}
+\label{fig:shots}
+\end{figure}
+
+\paragraph{Picking one setting.} Table~\ref{tab:regret} gives the cost of choosing a single setting per
+split. The setting with the highest RankMe loses less than the one with the highest source-class accuracy
+in all 4 cases. The baseline is worse than a random pick in 3 of 4, and loses 11 to 13 points on the new-type
+split.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{l cc c cc}
+\toprule
+ & \multicolumn{2}{c}{nuImages} & & \multicolumn{2}{c}{nuScenes} \\
+\cmidrule{2-3}\cmidrule{5-6}
+Setting picked by & Random & New type & & Random & New type \\
+\midrule
+Baseline: highest source-class accuracy & 4.3 & 11.2 & & 5.7 & 12.6 \\
+Highest RankMe                     & 2.7 & 0.8 & & 2.6 & 4.1 \\
+Highest per-class numerical rank   & 1.9 & 0.8 & & 4.2 & 1.6 \\
+Random pick (expected)             & 5.2 & 4.4 & & 4.6 & 4.9 \\
+\bottomrule
+\end{tabular}
+\caption{Points of unseen-class accuracy lost against the best setting, ResNet18 (settings averaged over
+the 3 seeds, $k = 5$).}
+\label{tab:regret}
+\end{table}
+
+\paragraph{Pairs that differ only in the number of epochs.} On the random split the baseline is right in 94\%
+(nuImages) and 99\% (nuScenes) of these pairs, on the new-type split in 12\% and 14\%. On the new-type split
+RankMe is at 84\% on nuImages but at chance (48\%) on nuScenes, so it does not solve this case on both
+datasets. These pairs are few, so the numbers are over all pairs of encoders, also from different seeds.
+
+\section{Limits}
+\begin{itemize}[itemsep=0pt]
+  \item The results are for ResNet18 only. VGG16 and ViT-S were trained on the same grid, and there the
+        baseline selects almost perfectly (95--100\% on the two splits together, over all pairs) and RankMe is close behind (94--99\%). Many
+        of their settings train badly, which makes the selection easy.
+  \item The failure of the baseline rests on one new-type split, seen on two datasets.
+  \item A second random split was used for development and is not shown. The baseline is weaker there (75\% on
+        nuImages, 53\% on nuScenes; RankMe 90\% and 96\%), so it does not always work on random splits.
+  \item RankMe was not a good selector in Experiment 1 (37\%) or Experiment 2 (66\%), so its result
+        here is about versions of one architecture on driving crops.
+  \item On nuScenes some unseen classes have few val crops (debris 83, bicycle rack 138).
+\end{itemize}
+
+\end{document}
