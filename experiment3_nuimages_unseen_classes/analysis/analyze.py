@@ -2,8 +2,9 @@
 
 Encoders of one architecture differ in training settings (epochs, learning rate, weight decay, recipe, seed).
 The main comparison is between two versions of the same architecture; pairs of different architectures are reported separately.
-  python analyze.py [--truth shot5|shot1|...|shot200|full] [--arch ResNet18]
+  python analyze.py [--truth shot5|shot1|...|shot200|full] [--arch ResNet18] [--recipe R1]
 Reads ../results/runs/*.json, writes ../results/all_runs.csv and ../results/summary_<truth>.md (also printed).
+--recipe R1 is the robustness check on the 12 settings without label smoothing / mixup / cutmix (summary_<truth>_R1.md).
 With EXP3_DATASET=nuscenes everything is read from and written to ../results_nuscenes/.
 Truth: balanced accuracy on the 5 unseen classes; shot5 (default) = 5-shot probe, full = probe on up to 1,000 crops per class.
 Pairs are formed inside a class split, between encoders with different settings. A pair counts only if its truth gap
@@ -28,12 +29,12 @@ SHOTS = [1, 2, 5, 10, 20, 50, 100, 200]
 TRUTH = dict({f"shot{k}": f"shot{k}" for k in SHOTS}, full="probe_bal")
 
 
-def load(truth="shot5", arch=None):
-    """One row per encoder. arch: keep one architecture (default: all)."""
+def load(truth="shot5", arch=None, recipe=None):
+    """One row per encoder. arch / recipe: keep one architecture / one recipe (default: all)."""
     rows = []
     for p in sorted(glob.glob(f"{RESULTS}/runs/*.json")):
         r = json.load(open(p))
-        if arch and r["arch"] != arch: continue
+        if (arch and r["arch"] != arch) or (recipe and r["recipe"] != recipe): continue
         row = {k: r[k] for k in ["name", "split", "arch", "tag", "seed"] + HP + ["seen_test_acc", "seen_test_bal_acc", "seen_train_acc", "knn_bal"]}
         for t, k in TRUTH.items(): row[t] = np.mean(r[k])
         row["truth"] = row[truth]
@@ -98,9 +99,10 @@ def boot_ci(p, k, sign, n=1000, seed=0):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--truth", default="shot5", choices=list(TRUTH))
     ap.add_argument("--arch", default=None, help="one architecture only (default: all, compared inside each architecture)")
+    ap.add_argument("--recipe", default=None, choices=["R1", "R2"], help="one training recipe only (default: both)")
     a = ap.parse_args(); T = a.truth
-    df = load(T, a.arch)
-    if not a.arch: df.drop(columns=["truth", "ceiling", "seed_sd", "cand"]).to_csv(f"{RESULTS}/all_runs.csv", index=False)
+    df = load(T, a.arch, a.recipe)
+    if not (a.arch or a.recipe): df.drop(columns=["truth", "ceiling", "seed_sd", "cand"]).to_csv(f"{RESULTS}/all_runs.csv", index=False)
     archs = sorted(df.arch.unique())
     L = []; P = L.append
     P(f"Dataset: {DATASET}. Truth: {T}. Architectures: {', '.join(archs)}. {len(df)} encoders: " + ", ".join(f"{s} {n}" for s, n in df.groupby('split').size().items()) + ".")
@@ -164,7 +166,7 @@ def main():
     P("\n## Spearman correlation with unseen-class accuracy (seed-averaged settings)\n")
     P(head); P("|---|" + "---|" * len(groups))
     for k in MARKERS: P(f"| {LABEL[k]} | " + " | ".join(f"{spearmanr(sub(g)[k], sub(g).truth)[0]:+.2f}" for g in groups) + " |")
-    txt = "\n".join(L); print(txt); open(f"{RESULTS}/summary_{T}{'_' + a.arch if a.arch else ''}.md", "w").write(txt + "\n")
+    txt = "\n".join(L); print(txt); open(f"{RESULTS}/summary_{T}{'_' + a.arch if a.arch else ''}{'_' + a.recipe if a.recipe else ''}.md", "w").write(txt + "\n")
 
 
 if __name__ == "__main__":

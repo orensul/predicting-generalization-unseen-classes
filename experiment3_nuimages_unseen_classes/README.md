@@ -78,6 +78,8 @@ k = 5, test splits S2 + S3, pairs of versions of the same architecture. Brackets
   chance on both datasets (20% on nuImages, 29% on nuScenes): the versions that fit the seen classes best are
   the worst on the unseen ones. Per-class numerical rank holds there at 90% and 82%, RankMe at 88% and 75%.
   On the random split S2, seen-class accuracy works for ResNet18 (81% and 80%), and RankMe is at 90% and 95%.
+  The S3 result also holds with recipe R1 only (12 settings): seen-class accuracy 7% and 31%, RankMe 84% and 76%
+  (`python analysis/analyze.py --recipe R1`, `summary_shot5_R1.md`).
 - **RankMe and per-class numerical rank are the only selectors that are at least 84% in every column** of
   both tables. Pooled over the three
   architectures RankMe is ahead of seen-class accuracy (94.7% against 83.3% on nuImages, 90.6% against 77.2% on
