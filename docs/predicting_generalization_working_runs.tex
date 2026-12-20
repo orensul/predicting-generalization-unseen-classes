@@ -1,0 +1,277 @@
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.85in,top=0.7in,bottom=0.8in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\definecolor{cblue}{HTML}{257DE0}
+\usepackage[colorlinks=true,urlcolor=cblue,linkcolor=black]{hyperref}
+\setlist{itemsep=1pt,topsep=2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\title{\vspace{-1cm}Predicting Generalization to Unseen Classes\\[3pt]
+  \large Results on the five models whose trainings all succeed}
+\author{Oren Sultan\\[2pt]
+  \small\url{https://github.com/orensul/predicting-generalization-unseen-classes}}
+\date{December 20, 2026}
+
+\begin{document}
+\maketitle
+
+\section{Summary}
+
+This write-up covers the five models for which every training succeeds: ResNet-18, ResNet-34, ResNet-50, MobileNetV2
+and MobileNetV3-Large. The two other models of the experiment sometimes fail to train, so they are left out and no
+result of them is reported.
+
+\begin{itemize}
+  \item \textbf{All 1{,}440 encoders of the five models are used.} None of them is a failed training.
+  \item \textbf{New type of object:} RankMe picks the better encoder more often than seen-class accuracy for
+        \textbf{four of the five models}, on both datasets (74--97\% against 14--61\%).
+  \item \textbf{ResNet-50 is the exception:} seen-class accuracy is better on both datasets.
+  \item \textbf{Random split:} seen-class accuracy is a good choice for every model (76--94\%).
+\end{itemize}
+
+\section{Experiment setup}
+
+The setup is the same as in the main write-up (\texttt{predicting\_generalization\_unseen\_classes.tex}), restricted
+to five models.
+
+\begin{itemize}
+  \item \textbf{Datasets:} object crops of nuImages and nuScenes, which share the same 23 classes.
+  \item \textbf{Splits:} train on 18 classes, hold out 5 as unseen. \emph{Random split:} construction worker, bicycle
+        rack, car, motorcycle, truck. \emph{New type split:} barrier, debris, pushable/pullable object, traffic cone,
+        bicycle rack.
+  \item \textbf{Models:} ResNet-18, ResNet-34, ResNet-50, MobileNetV2 and MobileNetV3-Large, all trained from scratch
+        with SGD and no tuning per model.
+  \item \textbf{Configurations:} 3 epoch values (5, 20, 60) $\times$ 2 learning rates (0.1, 0.01) $\times$ 2 weight
+        decays ($5\cdot10^{-4}$, 0) $\times$ 2 training recipes (R1: cross-entropy; R2: R1 + label smoothing + mixup /
+        cutmix) $= 24$.
+  \item \textbf{Encoders:} 24 configurations $\times$ 3 seeds $\times$ 2 splits $= 144$ per model and dataset, so
+        $144 \times 5 \times 2 = 1{,}440$ in total.
+  \item \textbf{Ground truth:} freeze the encoder and train a linear classifier on $k = 5$ labelled crops per unseen
+        class (20 random draws, averaged). Score: balanced accuracy on the unseen classes.
+  \item \textbf{Selectors, computed on the seen classes only:} seen-class accuracy (baseline) and five geometry
+        markers: RankMe, numerical rank ($\tau = 10^{-3}$) and participation ratio, the last two also per class. The
+        tables per model show the baseline and all five markers; Table~\ref{tab:markers} summarises them.
+  \item \textbf{Metric:} pairwise selection accuracy. For each pair of encoders of one model, trained with the same
+        seed, does the selector pick the one that is better on the unseen classes? Only pairs whose gap is larger than
+        training-seed noise are counted ($\text{gap} > 2\sqrt{2}\cdot s$, where $s$ is the standard deviation between
+        seeds). Chance is 50\%.
+\end{itemize}
+
+\section{Which runs are included}
+
+\textbf{A run is a failed training if either of these holds:}
+\begin{itemize}
+  \item it diverged (the training loss became non-finite), or
+  \item its balanced accuracy on the seen-class test crops is below 15\%. Chance for 18 classes is 5.6\%.
+\end{itemize}
+The rule uses the seen classes only, so it could be applied before any unseen-class label exists.
+
+For the five models, no run meets either condition: all 144 encoders per model and dataset finished training and
+evaluation without errors and without non-finite values, and all are used.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l ccc c ccc}
+\toprule
+ & \multicolumn{3}{c}{nuImages} & & \multicolumn{3}{c}{nuScenes} \\
+\cmidrule{2-4}\cmidrule{6-8}
+ & \multicolumn{2}{c}{Seen-class acc.} & Counted & & \multicolumn{2}{c}{Seen-class acc.} & Counted \\
+Model & Random & New type & pairs & & Random & New type & pairs \\
+\midrule
+ResNet-18 & 82--93 & 68--88 & 154 / 93 & & 76--86 & 56--76 & 140 / 155 \\
+ResNet-34 & 80--93 & 66--88 & 122 / 110 & & 73--86 & 47--76 & 116 / 86 \\
+MobileNetV2 & 80--92 & 63--85 & 119 / 85 & & 75--85 & 52--74 & 124 / 124 \\
+MobileNetV3-Large & 81--92 & 67--85 & 57 / 112 & & 76--85 & 57--74 & 89 / 110 \\
+ResNet-50 & 73--93 & 53--87 & 173 / 81 & & 64--86 & 43--75 & 155 / 86 \\
+\bottomrule
+\end{tabular}
+\caption{The 144 encoders per model and dataset, none removed. Seen-class acc.: worst to best configuration (\%).
+Counted pairs: average per seed, random / new type split.}
+\label{tab:runs}
+\end{table}
+
+\section{Selector results}
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l cccccc}
+\toprule
+ & & \multicolumn{5}{c}{Geometry markers} \\
+\cmidrule{3-7}
+Model & Baseline & RankMe & \shortstack{Per-class\\num.\ rank} & \shortstack{Per-class\\part.\ ratio} & \shortstack{Num.\\rank} & \shortstack{Part.\\ratio} \\
+\midrule
+\multicolumn{7}{l}{\textbf{New type split, nuImages}} \\
+ResNet-18 & 17.7 $\pm$ 13.4 & 87.7 $\pm$ 5.6 & \textbf{88.8} $\pm$ 3.8 & 70.3 $\pm$ 6.3 & 68.4 $\pm$ 15.5 & 52.3 $\pm$ 7.4 \\
+ResNet-34 & 25.0 $\pm$ 8.0 & \textbf{74.1} $\pm$ 4.8 & 67.6 $\pm$ 2.9 & 48.4 $\pm$ 6.8 & 64.5 $\pm$ 5.7 & 32.6 $\pm$ 7.6 \\
+MobileNetV2 & 60.6 $\pm$ 7.9 & 90.5 $\pm$ 2.1 & 87.2 $\pm$ 3.0 & \textbf{92.8} $\pm$ 1.4 & 78.4 $\pm$ 4.0 & 77.2 $\pm$ 13.4 \\
+MobileNetV3-Large & 14.1 $\pm$ 5.5 & \textbf{90.8} $\pm$ 0.9 & 89.0 $\pm$ 1.4 & 63.7 $\pm$ 2.6 & 90.5 $\pm$ 0.4 & 55.9 $\pm$ 2.6 \\
+ResNet-50 & \textbf{78.9} $\pm$ 6.9 & 63.0 $\pm$ 1.7 & 65.6 $\pm$ 9.9 & 75.1 $\pm$ 9.4 & 52.7 $\pm$ 5.9 & 28.2 $\pm$ 2.1 \\
+\midrule
+\multicolumn{7}{l}{\textbf{New type split, nuScenes}} \\
+ResNet-18 & 28.8 $\pm$ 3.6 & 74.4 $\pm$ 3.6 & \textbf{81.8} $\pm$ 3.2 & 75.0 $\pm$ 3.3 & 63.2 $\pm$ 0.5 & 53.7 $\pm$ 6.3 \\
+ResNet-34 & 30.4 $\pm$ 7.3 & 77.8 $\pm$ 6.4 & 78.2 $\pm$ 7.2 & 62.7 $\pm$ 8.9 & \textbf{79.0} $\pm$ 5.5 & 40.4 $\pm$ 11.3 \\
+MobileNetV2 & 34.7 $\pm$ 1.2 & \textbf{95.4} $\pm$ 2.8 & 95.1 $\pm$ 1.0 & 89.7 $\pm$ 3.5 & 89.8 $\pm$ 3.0 & 52.5 $\pm$ 7.5 \\
+MobileNetV3-Large & 20.2 $\pm$ 6.8 & 96.7 $\pm$ 2.9 & \textbf{97.1} $\pm$ 1.8 & 70.0 $\pm$ 7.0 & 97.0 $\pm$ 2.6 & 48.7 $\pm$ 6.2 \\
+ResNet-50 & \textbf{82.7} $\pm$ 12.2 & 57.7 $\pm$ 11.6 & 65.2 $\pm$ 12.5 & 79.1 $\pm$ 7.1 & 45.0 $\pm$ 14.0 & 26.8 $\pm$ 7.7 \\
+\midrule
+\multicolumn{7}{l}{\textbf{Random split, nuImages}} \\
+ResNet-18 & 81.2 $\pm$ 3.6 & \textbf{89.4} $\pm$ 3.1 & 86.1 $\pm$ 4.2 & 84.3 $\pm$ 2.3 & 70.5 $\pm$ 8.7 & 83.0 $\pm$ 5.0 \\
+ResNet-34 & 91.9 $\pm$ 1.9 & 91.7 $\pm$ 2.7 & \textbf{93.4} $\pm$ 1.4 & 79.6 $\pm$ 10.0 & 87.8 $\pm$ 0.5 & 66.7 $\pm$ 2.7 \\
+MobileNetV2 & \textbf{91.2} $\pm$ 2.0 & 70.4 $\pm$ 6.4 & 72.6 $\pm$ 6.1 & 81.0 $\pm$ 5.7 & 73.4 $\pm$ 5.7 & 80.5 $\pm$ 7.2 \\
+MobileNetV3-Large & \textbf{77.6} $\pm$ 13.4 & 56.4 $\pm$ 7.8 & 57.0 $\pm$ 8.2 & 64.8 $\pm$ 10.9 & 58.1 $\pm$ 6.3 & 76.8 $\pm$ 13.8 \\
+ResNet-50 & \textbf{87.7} $\pm$ 0.9 & 66.0 $\pm$ 8.1 & 74.2 $\pm$ 5.9 & 84.0 $\pm$ 2.6 & 62.1 $\pm$ 7.4 & 50.9 $\pm$ 14.9 \\
+\midrule
+\multicolumn{7}{l}{\textbf{Random split, nuScenes}} \\
+ResNet-18 & 80.8 $\pm$ 5.1 & 94.7 $\pm$ 1.0 & 92.3 $\pm$ 1.3 & \textbf{95.7} $\pm$ 0.9 & 75.5 $\pm$ 6.7 & 94.0 $\pm$ 1.0 \\
+ResNet-34 & 92.8 $\pm$ 5.7 & \textbf{97.5} $\pm$ 1.5 & 96.4 $\pm$ 3.3 & 92.8 $\pm$ 7.5 & 92.0 $\pm$ 6.4 & 80.9 $\pm$ 8.3 \\
+MobileNetV2 & 83.7 $\pm$ 4.4 & 71.0 $\pm$ 4.3 & 73.3 $\pm$ 4.1 & \textbf{86.7} $\pm$ 2.9 & 72.0 $\pm$ 5.8 & 85.9 $\pm$ 9.0 \\
+MobileNetV3-Large & 75.6 $\pm$ 5.4 & 74.9 $\pm$ 10.7 & 76.0 $\pm$ 9.7 & \textbf{90.0} $\pm$ 4.8 & 75.6 $\pm$ 10.7 & 86.6 $\pm$ 3.6 \\
+ResNet-50 & \textbf{94.4} $\pm$ 2.2 & 73.4 $\pm$ 11.3 & 83.3 $\pm$ 6.7 & 87.1 $\pm$ 1.9 & 69.9 $\pm$ 10.0 & 60.4 $\pm$ 10.7 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise selection accuracy (\%) at $k = 5$: average $\pm$ standard deviation over the 3 training seeds.
+Baseline: seen-class accuracy. Num.\ rank: numerical rank. Part.\ ratio: participation ratio. Bold: best of the six
+selectors. Chance is 50\%.}
+\label{tab:models}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{New type of object:} for four of the five models RankMe is better than seen-class accuracy on both
+        datasets (74--97\% against 14--61\%).
+        \begin{itemize}
+          \item For ResNet-18, ResNet-34 and MobileNetV3-Large, seen-class accuracy is misleading on both datasets
+                (14--30\%).
+          \item For MobileNetV2 it is misleading on nuScenes (35\%) and weak on nuImages (61\%).
+        \end{itemize}
+  \item \textbf{Exception: ResNet-50.} Seen-class accuracy is the best selector on both datasets (79--83\%). RankMe
+        reaches only 58--63\%.
+  \item \textbf{Per-class numerical rank} behaves like RankMe: 68--97\% on the new type split for the same four models.
+  \item \textbf{Per-class participation ratio} is the only marker close to the baseline for ResNet-50 on the new type
+        split (75--79\%), but it is weak for ResNet-34 and MobileNetV3-Large there (48--70\%).
+  \item \textbf{Numerical rank} over all classes is above chance on the new type split for the same four models
+        (63--97\%), and below RankMe in most cases.
+  \item \textbf{Participation ratio} over all classes fails on the new type split: close to or below chance (27--56\%) in 9
+        of the 10 cases.
+  \item \textbf{Random split:} seen-class accuracy is a good choice for every model (76--94\%). RankMe is clearly
+        better only for ResNet-18. It is clearly worse for MobileNetV2 and ResNet-50, and for MobileNetV3-Large on
+        nuImages. Per-class participation ratio is the best selector in three of the five nuScenes cases.
+\end{itemize}
+
+\section{Check with a stricter threshold}
+
+No encoder of the five models is below the 15\% threshold, but a few are still under-trained. Table~\ref{tab:strict}
+repeats the new type split keeping only encoders whose seen-class balanced accuracy is at least 25\%. The seed noise
+$s$ is computed again on the kept encoders.
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l cc cccccc}
+\toprule
+ & & & & \multicolumn{5}{c}{Geometry markers} \\
+\cmidrule{5-9}
+Model & Kept & Pairs & Baseline & RankMe & \shortstack{Per-class\\num.\ rank} & \shortstack{Per-class\\part.\ ratio} & \shortstack{Num.\\rank} & \shortstack{Part.\\ratio} \\
+\midrule
+\multicolumn{9}{l}{\textbf{nuImages}} \\
+ResNet-18 & 72 & 93 & 17.7 $\pm$ 13.4 & 87.7 $\pm$ 5.6 & \textbf{88.8} $\pm$ 3.8 & 70.3 $\pm$ 6.3 & 68.4 $\pm$ 15.5 & 52.3 $\pm$ 7.4 \\
+ResNet-34 & 72 & 110 & 25.0 $\pm$ 8.0 & \textbf{74.1} $\pm$ 4.8 & 67.6 $\pm$ 2.9 & 48.4 $\pm$ 6.8 & 64.5 $\pm$ 5.7 & 32.6 $\pm$ 7.6 \\
+MobileNetV2 & 72 & 85 & 60.6 $\pm$ 7.9 & 90.5 $\pm$ 2.1 & 87.2 $\pm$ 3.0 & \textbf{92.8} $\pm$ 1.4 & 78.4 $\pm$ 4.0 & 77.2 $\pm$ 13.4 \\
+ResNet-50 & 66 & 60 & \textbf{63.3} $\pm$ 5.1 & 53.0 $\pm$ 6.1 & 45.9 $\pm$ 15.8 & 63.0 $\pm$ 10.9 & 43.2 $\pm$ 7.4 & 22.9 $\pm$ 6.3 \\
+\midrule
+\multicolumn{9}{l}{\textbf{nuScenes}} \\
+ResNet-18 & 71 & 151 & 28.0 $\pm$ 2.7 & 74.3 $\pm$ 3.6 & \textbf{82.1} $\pm$ 3.0 & 75.2 $\pm$ 3.3 & 63.0 $\pm$ 0.8 & 53.2 $\pm$ 6.6 \\
+ResNet-34 & 66 & 70 & 16.9 $\pm$ 2.7 & 74.2 $\pm$ 8.0 & 75.4 $\pm$ 7.1 & 55.9 $\pm$ 11.0 & \textbf{76.1} $\pm$ 3.9 & 32.0 $\pm$ 14.1 \\
+MobileNetV2 & 63 & 97 & 33.8 $\pm$ 3.0 & 95.4 $\pm$ 3.4 & \textbf{96.3} $\pm$ 1.7 & 92.6 $\pm$ 5.4 & 90.0 $\pm$ 5.0 & 53.5 $\pm$ 9.8 \\
+ResNet-50 & 60 & 29 & 43.6 $\pm$ 41.0 & 46.8 $\pm$ 15.1 & 42.3 $\pm$ 26.7 & \textbf{64.0} $\pm$ 10.2 & 36.2 $\pm$ 16.4 & 23.8 $\pm$ 0.6 \\
+\bottomrule
+\end{tabular}
+\caption{New type split with a 25\% threshold. Kept: encoders of 72. Pairs: counted pairs per seed. Bold: best of the
+six selectors. Only models that lose at least one encoder are shown; MobileNetV3-Large loses none.}
+\label{tab:strict}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{ResNet-18, ResNet-34 and MobileNetV2:} the conclusion does not change for any marker.
+  \item \textbf{ResNet-50:} the advantage of seen-class accuracy shrinks; on nuImages per-class participation ratio
+        now equals it (63\%). On nuScenes only per-class participation ratio is above chance (64\%), with only 29
+        counted pairs per seed.
+\end{itemize}
+
+\section{Conclusions}
+
+Table~\ref{tab:markers} summarises every selector over the 10 cases of each split (5 models $\times$ 2 datasets).
+
+\begin{table}[H]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l cccc c cccc}
+\toprule
+ & \multicolumn{4}{c}{New type split} & & \multicolumn{4}{c}{Random split} \\
+\cmidrule{2-5}\cmidrule{7-10}
+Selector & Mean & Lowest & $\ge 70\%$ & $< 50\%$ & & Mean & Lowest & $\ge 70\%$ & $< 50\%$ \\
+\midrule
+Baseline: seen-class accuracy & 39.3 & 14.1 & 2 & 7 & & \textbf{85.7} & 75.6 & 10 & 0 \\
+\midrule
+RankMe & 80.8 & 57.7 & 8 & 0 & & 78.6 & 56.4 & 8 & 0 \\
+Per-class numerical rank & \textbf{81.6} & 65.2 & 7 & 0 & & 80.5 & 57.0 & 9 & 0 \\
+Per-class participation ratio & 72.7 & 48.4 & 6 & 1 & & 84.6 & 64.8 & 9 & 0 \\
+Numerical rank & 72.9 & 45.0 & 5 & 1 & & 73.7 & 58.1 & 7 & 0 \\
+Participation ratio & 46.8 & 26.8 & 1 & 5 & & 76.6 & 50.9 & 7 & 0 \\
+\midrule
+Majority vote of the five markers & 77.9 & 55.0 & 7 & 0 & & 80.2 & 56.4 & 8 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise selection accuracy (\%) of each selector over the 10 cases of a split. Mean and Lowest: over the 10
+cases. $\ge 70\%$ and $< 50\%$: number of cases, of 10, where the selector is at least 70\% or below chance. Bold: best
+mean.}
+\label{tab:markers}
+\end{table}
+
+\textbf{Do the geometry markers work for every model?} No.
+\begin{itemize}
+  \item \textbf{New type of object:} the two best markers work for four of the five models. RankMe is at least 74\% in
+        all 8 cases of these four models, where seen-class accuracy is below chance in 7 of the 8.
+  \item \textbf{They do not work for ResNet-50.} RankMe and per-class numerical rank reach only 58--66\% there, and
+        seen-class accuracy is better (79--83\%). We do not know why this model differs.
+  \item \textbf{Random split:} the markers stay above chance for every model, but they do not beat seen-class
+        accuracy (mean 86\%); they are clearly better only for ResNet-18. They are weakest for MobileNetV3-Large (RankMe 56--75\%).
+  \item No selector, baseline or marker, is the best choice for every model and split.
+\end{itemize}
+
+\textbf{Which geometry marker is better?} RankMe and per-class numerical rank, which are tied.
+\begin{itemize}
+  \item \textbf{RankMe and per-class numerical rank} have the best means on the new type split (81\% and 82\%) and are
+        the only markers that are never below chance in any of the 20 cases. Their differences are inside the variation
+        between seeds. RankMe needs no labels at all; per-class numerical rank needs the seen-class labels.
+  \item \textbf{Per-class participation ratio} is the best marker on the random split (85\%) and the only marker that
+        works for ResNet-50 on the new type split (75--79\%). It is weaker on the new type split for ResNet-34 and
+        MobileNetV3-Large (48--70\%).
+  \item \textbf{Numerical rank} over all classes is weaker than its per-class version (73\% against 82\% on the new
+        type split).
+  \item \textbf{Participation ratio} over all classes is the weakest marker: 47\% on average on the new type split and
+        below chance in 5 of the 10 cases.
+  \item \textbf{Majority vote} of the five markers does not improve on RankMe alone.
+\end{itemize}
+
+\textbf{Practical rule.} If the new classes resemble the seen ones, choose the encoder by seen-class accuracy. If they
+are a new type of object, choose by RankMe or per-class numerical rank. The open problems are that this rule fails for
+ResNet-50, and that it requires knowing in advance which of the two situations applies.
+
+\section{Limits}
+
+\begin{itemize}
+  \item All new type results come from a single choice of 5 unseen classes.
+  \item The thresholds of 15\% and 25\% were chosen after seeing which runs failed, not fixed in advance.
+  \item The five models are all convolutional networks. The two models that sometimes fail to train are left out, so
+        the conclusions are not tested on them.
+\end{itemize}
+
+\end{document}
