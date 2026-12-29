@@ -84,8 +84,10 @@ def marker_subset(y):
 def main():
     p = argparse.ArgumentParser(); p.add_argument("--shard", type=int, nargs=2, default=[0, 1])
     p.add_argument("--runs_dir", default=RUNS); p.add_argument("--out_dir", default=f"{RESULTS}/runs")
+    p.add_argument("--only", default="", help="comma-separated run-name prefixes, e.g. S4_,S5_ (default: all runs)")
     a = p.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
-    for fp in sorted(glob.glob(f"{a.runs_dir}/*/features.npz"))[a.shard[0]::a.shard[1]]:
+    fps = [fp for fp in sorted(glob.glob(f"{a.runs_dir}/*/features.npz")) if os.path.basename(os.path.dirname(fp)).startswith(tuple(a.only.split(",")))]
+    for fp in fps[a.shard[0]::a.shard[1]]:
         name = os.path.basename(os.path.dirname(fp)); out = f"{a.out_dir}/{name}.json"
         if os.path.exists(out) and "shot1" in json.load(open(out)): continue
         f = np.load(fp); log = json.load(open(fp.replace("features.npz", "train_log.json"))); P = log["params"]

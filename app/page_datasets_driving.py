@@ -25,11 +25,11 @@ def crops(folder):
     return np.load(os.path.join(ROOT, "data", folder, "X.npy"), mmap_mode="r")
 
 
-def full_image(root, r, pad=160):
-    """The camera image around one box, with the box drawn."""
-    im = Image.open(os.path.join(root, r.file)).convert("RGB"); d = ImageDraw.Draw(im)
-    d.rectangle((r.x0, r.y0, r.x1, r.y1), outline=(244, 114, 48), width=4)
-    return im, im.crop((max(r.x0 - pad, 0), max(r.y0 - pad, 0), min(r.x1 + pad, im.width), min(r.y1 + pad, im.height)))
+def before_after(root, r):
+    """The camera image with the box drawn, and the box cut out at its original resolution."""
+    im = Image.open(os.path.join(root, r.file)).convert("RGB"); cut = im.crop((int(r.x0), int(r.y0), int(r.x1), int(r.y1)))
+    ImageDraw.Draw(im).rectangle((r.x0, r.y0, r.x1, r.y1), outline=(244, 114, 48), width=6)
+    return im, cut
 
 
 st.title("Dataset viewer: nuImages and nuScenes object crops")
@@ -90,16 +90,25 @@ for i, r in enumerate(sel.itertuples()):
     cols[i % 12].image(Image.fromarray(np.asarray(X[r.Index])).resize((128, 128), Image.NEAREST),
                        caption=f"{i + 1}. {r.Class}" + (" (removed)" if r.removed else ""), width="stretch")
 
-st.subheader("One crop in its camera image")
-i = st.number_input("Crop number from the grid above", 1, len(sel), 1) - 1; r = sel.iloc[i]
-if not os.path.exists(os.path.join(root, r.file)):
-    st.info(f"The original image is not on this machine ({r.file}).")
-else:
-    whole, near = full_image(root, r)
-    a, b = st.columns([1, 2.2])
-    a.image(near, caption="The box and its surroundings", width="stretch")
-    b.image(whole, caption=f"{r.file.split('/')[1]}, {r.location}", width="stretch")
-    info = dict(Class=r.cls, Role=r.Role, Images=r.subset, Drive=r.log, Box=f"{r.x1 - r.x0} x {r.y1 - r.y0} px",
-                **({"Other classes covering more than 5% of the crop": r.overlap.replace("|", ", ")} if r.overlap else {}),
-                **({"Visibility label": {"3": "60-80%", "4": "80-100%"}.get(str(r.visibility), str(r.visibility))} if "visibility" in sel else {}))
-    st.dataframe(pd.DataFrame(info.items(), columns=["Field", "Value"]), width="stretch", hide_index=True)
+st.subheader("Before and after the crop")
+st.caption("Before: the original camera image, with the object's box in orange. Cut out: the pixels inside the box. After: the 64 x 64 image "
+           "that the encoder gets (long side resized to 64, the rest filled with grey), enlarged here. The numbers match the grid above.")
+g1, g2 = st.columns(2)
+first = g1.number_input("Start at crop number", 1, len(sel), 1) - 1
+rows = g2.select_slider("Crops to compare", [1, 2, 4, 6, 8, 12], value=4)
+W = [3.2, 1, 1]
+for col, h in zip(st.columns(W), ["Before: camera image", "Cut out: the box", "After: 64 x 64 input"]): col.markdown(f"**{h}**")
+for i in range(first, min(first + rows, len(sel))):
+    r = sel.iloc[i]; a, b, c = st.columns(W)
+    c.image(Image.fromarray(np.asarray(X[r.name])).resize((320, 320), Image.NEAREST), caption="64 x 64 px" + (" (removed from training)" if r.removed else ""), width="stretch")
+    if not os.path.exists(os.path.join(root, r.file)):
+        a.info(f"The original image is not on this machine ({r.file}).")
+    else:
+        whole, cut = before_after(root, r)
+        a.image(whole, caption=f"{i + 1}. {r.Class} ({r.Role.lower()}, {r.subset}), {r.file.split('/')[1]}, {r.location}", width="stretch", output_format="JPEG")
+        b.image(cut, caption=f"{cut.width} x {cut.height} px", width="stretch")
+    with a.expander("Details"):
+        info = dict(Class=r.cls, Drive=r.log, File=r.file,
+                    **({"Other classes covering more than 5% of the crop": r.overlap.replace("|", ", ")} if r.overlap else {}),
+                    **({"Visibility label": {"3": "60-80%", "4": "80-100%"}.get(str(r.visibility), str(r.visibility))} if "visibility" in sel else {}))
+        st.dataframe(pd.DataFrame(info.items(), columns=["Field", "Value"]), width="stretch", hide_index=True)

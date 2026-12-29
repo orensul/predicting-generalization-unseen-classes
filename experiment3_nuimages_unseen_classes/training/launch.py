@@ -1,4 +1,4 @@
-"""Run all training jobs of experiment 3: 3 architectures x 24 settings x 3 seeds x 3 splits, 2 concurrent jobs per GPU,
+"""Run all training jobs of experiment 3: 8 architectures x 24 settings x 3 seeds x 3 splits, 2 concurrent jobs per GPU,
 long runs first. EXP3_DATASET=nuscenes trains on the nuScenes crops instead of the nuImages crops.
 
   python launch.py [S1 S2 S3]

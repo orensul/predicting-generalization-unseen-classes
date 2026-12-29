@@ -62,10 +62,16 @@ nuImages and 122k from nuScenes.
         (at most 10k per class), depending on the dataset and split.
 \end{itemize}
 
-\textbf{Ground truth (which encoder is really better):} freeze the encoder and train a linear classifier on its
-features to separate the 5 unseen classes, using 5 labelled crops per class (25 in total). Repeat with 20 random sets
-of crops, the same sets for every encoder, and average. The score is balanced accuracy (mean of the 5 per-class
-accuracies) on val crops from different drives. Chance is 20\%.
+\textbf{Ground truth (which encoder is really better):} freeze the encoder and train a linear classifier (linear probe) on
+its features to separate the 5 unseen classes.
+\begin{itemize}
+  \item \textbf{Probe training:} $k$ labelled crops per unseen class, drawn from the train drives, so $5k$ crops in total. We
+        run $k = 1, 2, 5, 10, 20, 50, 100, 200$ (5 to 1{,}000 crops). The main results use $k = 5$ (25 crops).
+  \item \textbf{Repeats:} 20 random draws of the $k$ crops, the same draws for every encoder; we average the 20 scores.
+  \item \textbf{Probe test:} val crops of the same 5 classes, from different drives, at most 500 per class: 2{,}491 (random) and
+        2{,}221 (new type) crops on nuImages, 2{,}138 and 1{,}523 on nuScenes. The test set is the same for every $k$.
+  \item \textbf{Score:} balanced accuracy (mean of the 5 per-class accuracies). Chance is 20\%.
+\end{itemize}
 
 \textbf{Selectors (how we predict it, using seen classes only):}
 \begin{itemize}

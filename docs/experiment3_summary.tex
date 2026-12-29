@@ -80,7 +80,7 @@ the same grid and are not shown here (see Limits).
 
 \paragraph{Ground truth.} A 5-way few-shot linear probe on the frozen features of the unseen classes.
 The probe gets $k = 5$ labelled crops per class (20 random draws, the same for every encoder) and is
-scored on all unseen-class crops of the val images. The score is balanced accuracy; chance is 20\%.
+scored on the unseen-class crops of the val images (at most 500 per class). The score is balanced accuracy; chance is 20\%.
 The same probe is also run for $k = 1$ to $200$.
 
 \paragraph{Selectors.} One number per encoder, computed on source-class crops of the val images:

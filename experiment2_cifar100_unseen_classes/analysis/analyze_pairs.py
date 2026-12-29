@@ -8,7 +8,7 @@ import argparse, glob, itertools, json, os, sys
 import numpy as np, pandas as pd
 from scipy.stats import spearmanr
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "training"))
-from common import EXP  # noqa: E402
+from common import ARCHS, EXP  # noqa: E402
 
 MAIN = ["seen_test_acc", "PR", "PR_class", "RankMe", "NumRank", "NumRank_class", "NC1"]
 CTRL = ["PR_over_d", "PR_proj512", "PR_class_proj512", "RankMe_over_d", "RankMe_proj512"]
@@ -18,10 +18,12 @@ LABEL = dict(seen_test_acc="Seen-class test accuracy", PR="Participation ratio",
              RankMe_over_d="RankMe / width", RankMe_proj512="RankMe, projected to 512-d")
 
 
-def load(src, results_dir="results"):
+def load(src, results_dir="results", archs=ARCHS):
+    """One row per encoder. archs: architectures to keep (default: the six original ones); None keeps all."""
     rows = []
     for p in sorted(glob.glob(f"{EXP}/{results_dir}/*.json")):
         r = json.load(open(p))
+        if archs is not None and r["arch"] not in archs: continue
         row = {k: r[k] for k in ["name", "split", "arch", "recipe", "seed", "dim", "seen_test_acc", "seen_train_acc", "knn50"]}
         for t, k in [("acc50", "probe50"), ("acc10", "probe10")]:
             row[t] = np.mean(r[k]); row[t + "_se"] = np.std(r[k], ddof=1) / np.sqrt(len(r[k]))

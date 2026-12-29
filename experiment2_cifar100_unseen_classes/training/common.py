@@ -8,6 +8,14 @@ ROOT = os.path.dirname(EXP)                             # repository root: data/
 
 MEAN = (0.5071, 0.4865, 0.4409); STD = (0.2673, 0.2564, 0.2762)   # CIFAR-100
 ARCHS = ["ResNet18", "ResNet50", "VGG13", "VGG19", "MobileNet", "DenseNet121"]
+# Size groups: unmodified standard architectures with a similar number of backbone parameters (in millions).
+# Selection inside a group compares encoders of similar capacity (analysis/analyze_size_groups.py).
+SIZE_GROUPS = {
+    "3M":  {"MobileNet": 3.21, "EfficientNetB0": 3.60},
+    "10M": {"VGG11": 9.23, "VGG13": 9.41, "ResNet18": 11.17, "DenseNet169": 12.48},
+    "20M": {"DenseNet201": 18.09, "VGG19": 20.04, "ResNet34": 21.28, "ResNet50": 23.50},
+}
+EXTRA_ARCHS = [a for g in SIZE_GROUPS.values() for a in g if a not in ARCHS]     # trained in addition to ARCHS
 RECIPES = ["R1", "R2"]; SEEDS = [0, 1, 2]; SPLITS = ["S1", "S2", "S3"]
 
 
@@ -56,8 +64,9 @@ def make_model(arch, n_classes):
     # CIFAR model definitions of the Chou et al. repository (cloned by setup_external.sh); imported here so that
     # the probing and analysis scripts, which only need the paths and splits above, work without it
     sys.path.insert(0, os.path.join(ROOT, "external", "ood-generalization-geometry"))
-    from models import build_model
-    m = build_model(arch, dataset="cifar")
+    from models import build_model, densenet
+    # DenseNet169 / DenseNet201 are defined in the repository but not listed in its build_model
+    m = getattr(densenet, arch)("cifar") if arch in ("DenseNet169", "DenseNet201") else build_model(arch, dataset="cifar")
     name, lin = head(m)
     assert "." not in name
     setattr(m, name, nn.Linear(lin.in_features, n_classes))

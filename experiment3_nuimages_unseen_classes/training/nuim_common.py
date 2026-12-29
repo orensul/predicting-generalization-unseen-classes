@@ -39,8 +39,8 @@ NEW_TYPE = ["movable_object.barrier", "movable_object.debris", "movable_object.p
 CAP = dict(seen_train=10000, seen_test=2000, unseen_train=1000, unseen_test=500)
 
 # Encoder versions: 24 training settings (3 training lengths x 2 learning rates x 2 weight decays x 2 recipes)
-# for each of three architectures. Versions are compared inside an architecture.
-ARCHS = ["ResNet18", "VGG16", "ViT-S"]; ARCH = ARCHS[0]
+# for each of eight architectures. Versions are compared inside an architecture.
+ARCHS = ["ResNet18", "VGG16", "ViT-S", "ResNet50", "DenseNet121", "MobileNetV2", "ResNet34", "MobileNetV3L"]; ARCH = ARCHS[0]
 EPOCHS = [5, 20, 60]; LRS = [0.1, 0.01]; WDS = [5e-4, 0.0]; RECIPES = ["R1", "R2"]; SEEDS = [0, 1, 2]; SPLITS = ["S1", "S2", "S3"]
 
 
@@ -54,9 +54,16 @@ def run_name(split, arch, tag, seed):
     return f"{split}_{arch}_{tag}_s{seed}"
 
 
+# Two more 'new type' splits, each holding out one whole group of classes, as S3 does for the movable / static objects.
+# Every class of the group is removed from training; the probe uses the group's classes of HOLDOUT_OK.
+GROUP_SPLITS = dict(S4="vehicle", S5="human")           # S4: no vehicle is seen (7-way probe); S5: no human is seen (3-way probe)
+
+
 def make_splits(path=os.path.join(HERE, "splits.json")):
-    """Each split: 5 unseen classes, the other 18 seen. S1 / S2: 5 random classes of HOLDOUT_OK (seeds 0 / 1).
-    S3: the 5 'new type' classes (no vehicle and no human is held out; no movable or static object is seen)."""
+    """S1 / S2: 5 random classes of HOLDOUT_OK are unseen (seeds 0 / 1), the other 18 seen.
+    S3: the 5 'new type' classes (no vehicle and no human is held out; no movable or static object is seen).
+    S4 / S5: a whole group (GROUP_SPLITS) is held out. 'unseen' are its classes with enough crops for a probe;
+    'excluded' are its other classes, which are neither trained on nor probed."""
     if os.path.exists(path):
         return json.load(open(path))
     out = {}
@@ -64,6 +71,10 @@ def make_splits(path=os.path.join(HERE, "splits.json")):
         un = sorted(np.random.default_rng(seed).permutation(HOLDOUT_OK)[:5].tolist())
         out[name] = dict(unseen=un, seen=[c for c in CLASSES if c not in un])
     out["S3"] = dict(unseen=NEW_TYPE, seen=[c for c in CLASSES if c not in NEW_TYPE])
+    for name, group in GROUP_SPLITS.items():
+        held = [c for c in CLASSES if c.split(".")[0] == group]
+        out[name] = dict(unseen=[c for c in held if c in HOLDOUT_OK], excluded=[c for c in held if c not in HOLDOUT_OK],
+                         seen=[c for c in CLASSES if c not in held])
     json.dump(out, open(path, "w"), indent=1)
     return out
 
@@ -74,8 +85,9 @@ def split_indices(split):
     sp = make_splits()[split]
     m = pd.read_csv(os.path.join(CROPS, "meta.csv"), keep_default_na=False)
     is_un = m.cls.isin(sp["unseen"]).values
-    # seen-class crops that show an unseen-class object are removed (overlap column: classes covering > MAX_OVERLAP)
-    leak = np.array([any(c in sp["unseen"] for c in o.split("|")) if o else False for o in m.overlap])
+    # seen-class crops that show a held-out object are removed (overlap column: classes covering > MAX_OVERLAP)
+    hidden = set(sp["unseen"]) | set(sp.get("excluded", []))
+    leak = np.array([any(c in hidden for c in o.split("|")) if o else False for o in m.overlap])
     rng = np.random.default_rng(0); out = {}
     for part, sel, names in [("seen_train", ~is_un & ~leak & (m.subset == "train").values, sp["seen"]),
                              ("seen_test", ~is_un & ~leak & (m.subset == "val").values, sp["seen"]),
@@ -118,6 +130,12 @@ def make_model(arch, n_classes):
         from torchvision.models.vision_transformer import VisionTransformer
         return VisionTransformer(image_size=SIZE, patch_size=8, num_layers=12, num_heads=6, hidden_dim=384, mlp_dim=1536,
                                  num_classes=n_classes)
+    if arch in ("DenseNet121", "MobileNetV2", "MobileNetV3L"):
+        # Unmodified torchvision models (ImageNet form, random weights): the definitions in the Chou et al. repository do
+        # not accept 64-pixel crops. Features: 1024-d (DenseNet121) and 1280-d (both MobileNets), the input of the last linear layer.
+        import torchvision.models as tv
+        return getattr(tv, {"DenseNet121": "densenet121", "MobileNetV2": "mobilenet_v2",
+                            "MobileNetV3L": "mobilenet_v3_large"}[arch])(num_classes=n_classes)
     # Unmodified model definitions of the Chou et al. repository (cloned by setup_external.sh), in their 64-pixel
     # ("tinyimagenet") form. ResNet18: 7x7 stride-2 first convolution and max pooling, as in the ImageNet ResNet.
     # VGG16: the 13 convolution layers with batch normalisation; its feature is the flattened 2x2x512 map (2048-d).

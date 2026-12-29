@@ -28,11 +28,16 @@ and MobileNetV3-Large. The two other models of the experiment sometimes fail to 
 result of them is reported.
 
 \begin{itemize}
-  \item \textbf{All 1{,}440 encoders of the five models are used.} None of them is a failed training.
-  \item \textbf{New type of object:} RankMe picks the better encoder more often than seen-class accuracy for
-        \textbf{four of the five models}, on both datasets (74--97\% against 14--61\%).
+  \item \textbf{All 2{,}880 encoders of the five models are used.} None of them is a failed training.
+  \item \textbf{New type of object, first split:} RankMe picks the better encoder more often than seen-class
+        accuracy for \textbf{four of the five models}, on both datasets (74--97\% against 14--61\%).
   \item \textbf{ResNet-50 is the exception:} seen-class accuracy is better on both datasets.
   \item \textbf{Random split:} seen-class accuracy is a good choice for every model (76--94\%).
+  \item \textbf{Two more new type splits} (Section~\ref{sec:groups}): with humans held out the result repeats; with
+        vehicles held out seen-class accuracy is a reasonable selector (71\% on average). Over all 30 new type cases
+        seen-class accuracy averages 50\% and RankMe 78\%.
+  \item \textbf{Across different models} (Section~\ref{sec:cross}): per-class participation ratio is the most
+        reliable selector (74--92\%); RankMe must be divided by the feature dimension.
 \end{itemize}
 
 \section{Experiment setup}
@@ -51,7 +56,8 @@ to five models.
         decays ($5\cdot10^{-4}$, 0) $\times$ 2 training recipes (R1: cross-entropy; R2: R1 + label smoothing + mixup /
         cutmix) $= 24$.
   \item \textbf{Encoders:} 24 configurations $\times$ 3 seeds $\times$ 2 splits $= 144$ per model and dataset, so
-        $144 \times 5 \times 2 = 1{,}440$ in total.
+        $144 \times 5 \times 2 = 1{,}440$ in total. Section~\ref{sec:groups} adds two more splits and another
+        1{,}440 encoders.
   \item \textbf{Ground truth:} freeze the encoder and train a linear classifier on $k = 5$ labelled crops per unseen
         class (20 random draws, averaged). Score: balanced accuracy on the unseen classes.
   \item \textbf{Selectors, computed on the seen classes only:} seen-class accuracy (baseline) and five geometry
@@ -205,9 +211,153 @@ six selectors. Only models that lose at least one encoder are shown; MobileNetV3
         counted pairs per seed.
 \end{itemize}
 
+\section{Two more new type splits}\label{sec:groups}
+
+The new type split above holds out one group of classes, the movable and static objects. To check that the result
+does not depend on this one choice, the same grid was trained on two more splits, each holding out a whole group:
+\begin{itemize}
+  \item \textbf{Vehicles held out:} train on the 13 non-vehicle classes; unseen: bicycle, bus, car, construction
+        vehicle, motorcycle, trailer, truck (7 classes).
+  \item \textbf{Humans held out:} train on the 16 non-human classes; unseen: adult pedestrian, construction worker,
+        personal mobility (3 classes).
+  \item Classes of the held-out group with too few crops for the few-shot test (for example ambulance, child) are
+        neither trained on nor tested.
+  \item All $2 \times 720$ encoders per dataset finished; none is a failed training, and none is below the 25\%
+        threshold.
+\end{itemize}
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c cccccc}
+\toprule
+ & & & \multicolumn{5}{c}{Geometry markers} \\
+\cmidrule{4-8}
+Model & Pairs & Baseline & RankMe & \shortstack{Per-class\\num.\ rank} & \shortstack{Per-class\\part.\ ratio} & \shortstack{Num.\\rank} & \shortstack{Part.\\ratio} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Vehicles held out, nuImages}} \\
+ResNet-18 & 180 & 63.7 $\pm$ 4.2 & \textbf{86.8} $\pm$ 2.6 & 83.3 $\pm$ 1.0 & 75.3 $\pm$ 2.1 & 77.9 $\pm$ 1.7 & 69.8 $\pm$ 2.7 \\
+ResNet-34 & 125 & 82.0 $\pm$ 4.8 & 92.2 $\pm$ 2.2 & \textbf{95.6} $\pm$ 1.7 & 75.9 $\pm$ 5.1 & 92.6 $\pm$ 3.8 & 54.4 $\pm$ 13.9 \\
+MobileNetV2 & 123 & \textbf{88.4} $\pm$ 5.9 & 77.7 $\pm$ 6.5 & 79.9 $\pm$ 4.2 & 85.8 $\pm$ 7.4 & 80.7 $\pm$ 4.9 & 83.6 $\pm$ 9.3 \\
+MobileNetV3-Large & 73 & 39.4 $\pm$ 7.6 & 57.2 $\pm$ 1.9 & \textbf{59.2} $\pm$ 4.9 & 31.0 $\pm$ 2.5 & 58.0 $\pm$ 1.1 & 33.1 $\pm$ 15.7 \\
+ResNet-50 & 184 & 86.7 $\pm$ 3.0 & 72.4 $\pm$ 3.8 & 79.6 $\pm$ 4.1 & \textbf{88.3} $\pm$ 5.7 & 64.9 $\pm$ 2.6 & 42.6 $\pm$ 1.9 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Vehicles held out, nuScenes}} \\
+ResNet-18 & 125 & 55.6 $\pm$ 3.8 & 94.9 $\pm$ 2.5 & \textbf{95.6} $\pm$ 2.3 & 87.7 $\pm$ 5.9 & 88.6 $\pm$ 4.7 & 77.0 $\pm$ 5.7 \\
+ResNet-34 & 122 & 65.9 $\pm$ 7.4 & 93.6 $\pm$ 3.2 & \textbf{93.8} $\pm$ 2.6 & 78.9 $\pm$ 3.8 & 92.7 $\pm$ 5.3 & 65.5 $\pm$ 14.1 \\
+MobileNetV2 & 103 & \textbf{93.2} $\pm$ 1.7 & 70.0 $\pm$ 2.7 & 74.9 $\pm$ 2.0 & 81.6 $\pm$ 1.8 & 76.9 $\pm$ 2.3 & 77.4 $\pm$ 3.2 \\
+MobileNetV3-Large & 36 & 46.4 $\pm$ 11.2 & 49.4 $\pm$ 19.3 & 46.9 $\pm$ 19.8 & 37.4 $\pm$ 10.2 & 47.2 $\pm$ 20.6 & \textbf{53.1} $\pm$ 10.2 \\
+ResNet-50 & 121 & 88.0 $\pm$ 1.2 & 83.4 $\pm$ 11.3 & 87.5 $\pm$ 4.0 & \textbf{93.6} $\pm$ 3.9 & 77.3 $\pm$ 13.5 & 61.2 $\pm$ 18.8 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Humans held out, nuImages}} \\
+ResNet-18 & 77 & 35.9 $\pm$ 13.2 & \textbf{93.4} $\pm$ 7.5 & 92.1 $\pm$ 6.0 & 77.8 $\pm$ 9.8 & 58.3 $\pm$ 8.2 & 51.5 $\pm$ 20.2 \\
+ResNet-34 & 60 & 45.8 $\pm$ 19.7 & \textbf{86.3} $\pm$ 10.8 & 81.8 $\pm$ 18.3 & 70.7 $\pm$ 9.0 & 74.6 $\pm$ 10.3 & 52.7 $\pm$ 16.8 \\
+MobileNetV2 & 65 & 43.1 $\pm$ 13.0 & 92.4 $\pm$ 0.7 & \textbf{94.6} $\pm$ 1.8 & 89.0 $\pm$ 5.1 & 71.7 $\pm$ 9.3 & 54.0 $\pm$ 10.6 \\
+MobileNetV3-Large & 39 & 43.6 $\pm$ 20.5 & \textbf{90.1} $\pm$ 9.0 & 87.8 $\pm$ 11.1 & 70.0 $\pm$ 4.6 & 89.5 $\pm$ 9.9 & 71.6 $\pm$ 12.8 \\
+ResNet-50 & 126 & 71.2 $\pm$ 5.8 & 67.0 $\pm$ 17.7 & 62.4 $\pm$ 20.8 & \textbf{80.0} $\pm$ 8.0 & 57.8 $\pm$ 19.3 & 29.4 $\pm$ 11.9 \\
+\midrule
+\multicolumn{8}{l}{\textbf{Humans held out, nuScenes}} \\
+ResNet-18 & 45 & 41.0 $\pm$ 8.6 & 73.0 $\pm$ 3.6 & \textbf{85.5} $\pm$ 12.6 & 77.8 $\pm$ 3.2 & 56.2 $\pm$ 4.4 & 60.0 $\pm$ 12.3 \\
+ResNet-34 & 21 & 15.8 $\pm$ 17.7 & 54.7 $\pm$ 23.6 & \textbf{65.0} $\pm$ 37.7 & 52.2 $\pm$ 16.0 & 61.2 $\pm$ 39.4 & 46.1 $\pm$ 43.9 \\
+MobileNetV2 & 33 & 8.3 $\pm$ 7.2 & 81.9 $\pm$ 23.3 & 81.8 $\pm$ 15.7 & \textbf{82.4} $\pm$ 18.7 & 57.5 $\pm$ 19.0 & 46.4 $\pm$ 17.2 \\
+MobileNetV3-Large & 19 & 35.6 $\pm$ 19.3 & \textbf{61.1} $\pm$ 10.1 & 59.6 $\pm$ 11.8 & 44.0 $\pm$ 17.1 & \textbf{61.1} $\pm$ 10.1 & 43.8 $\pm$ 9.6 \\
+ResNet-50 & 18 & 45.8 $\pm$ 13.7 & 47.2 $\pm$ 17.6 & 41.1 $\pm$ 25.6 & \textbf{67.9} $\pm$ 8.8 & 47.4 $\pm$ 21.1 & 52.1 $\pm$ 33.9 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise selection accuracy (\%) on the two additional new type splits, as in Table~\ref{tab:models}. Pairs:
+counted pairs per seed. Bold: best of the six selectors.}
+\label{tab:groups}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l cccc c cccc c cccc}
+\toprule
+ & \multicolumn{4}{c}{Vehicles held out} & & \multicolumn{4}{c}{Humans held out} & & \multicolumn{4}{c}{All three new type splits} \\
+\cmidrule{2-5}\cmidrule{7-10}\cmidrule{12-15}
+Selector & Mean & Lowest & $\ge 70$ & $< 50$ & & Mean & Lowest & $\ge 70$ & $< 50$ & & Mean & Lowest & $\ge 70$ & $< 50$ \\
+\midrule
+Baseline: seen-class accuracy & 70.9 & 39.4 & 5 & 2 & & 38.6 & 8.3 & 1 & 9 & & 49.6 & 8.3 & 8 & 18 \\
+\midrule
+RankMe & 77.8 & 49.4 & 7 & 1 & & 74.7 & 47.2 & 6 & 1 & & 77.8 & 47.2 & 21 & 2 \\
+Per-class numerical rank & \textbf{79.6} & 46.9 & 8 & 1 & & \textbf{75.2} & 41.1 & 6 & 1 & & \textbf{78.8} & 41.1 & 21 & 2 \\
+Per-class participation ratio & 73.6 & 31.0 & 8 & 2 & & 71.2 & 44.0 & 7 & 1 & & 72.5 & 31.0 & 21 & 4 \\
+Numerical rank & 75.7 & 47.2 & 7 & 1 & & 63.5 & 47.4 & 3 & 1 & & 70.7 & 45.0 & 15 & 3 \\
+Participation ratio & 61.8 & 33.1 & 3 & 2 & & 50.8 & 29.4 & 1 & 4 & & 53.1 & 26.8 & 5 & 11 \\
+\midrule
+Majority vote of the five markers & 77.6 & 49.4 & 7 & 1 & & 73.4 & 49.1 & 6 & 1 & & 76.3 & 49.1 & 20 & 2 \\
+\bottomrule
+\end{tabular}
+\caption{As Table~\ref{tab:markers}, for the two additional splits (10 cases each) and for the three new type splits
+together (30 cases).}
+\label{tab:groupsum}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Humans held out:} the result of the first new type split repeats. Seen-class accuracy is below chance
+        in 9 of the 10 cases (8--46\%), and every one of the 10 cases has a marker that beats it. RankMe averages
+        75\%.
+  \item \textbf{Vehicles held out:} the result does \emph{not} repeat. Seen-class accuracy is a reasonable selector
+        here (mean 71\%, at least 82\% for ResNet-50, MobileNetV2 and ResNet-34 on nuImages). RankMe is still slightly
+        better on average (78\%) and beats the baseline in 6 of the 10 cases.
+  \item \textbf{So seen-class accuracy does not always fail on a new type of object.} It fails on two of the three
+        splits. Over the 30 new type cases it averages 50\% and is below chance in 18; RankMe and per-class numerical
+        rank average 78--79\% and are below chance in 2.
+  \item \textbf{ResNet-50 stays the exception:} seen-class accuracy or per-class participation ratio is the best
+        selector for it in all four new cases; RankMe is never the best.
+  \item \textbf{MobileNetV3-Large with vehicles held out:} no selector works (31--59\%), baseline included.
+  \item \textbf{The humans-held-out results on nuScenes are noisy:} only 18--45 counted pairs per seed, and standard
+        deviations up to 44 points. Personal mobility has only 75 training crops there.
+\end{itemize}
+
+\section{Selecting across architectures}\label{sec:cross}
+
+All results above compare two encoders of the \emph{same} model. Table~\ref{tab:cross} asks the more practical
+question: can a selector choose between encoders of \emph{different} models? It pools the 360 encoders of the five
+models per split and dataset, and counts only pairs of different models with the same training seed, with the same
+noise rule (gap $> 2\sqrt{s_a^2 + s_b^2}$).
+
+\begin{table}[H]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l c ccccccc}
+\toprule
+ & & & \multicolumn{6}{c}{Geometry markers} \\
+\cmidrule{4-9}
+Split, dataset & Pairs & Baseline & RankMe & \shortstack{RankMe\\$/$ dim.} & \shortstack{Per-class\\num.\ rank} & \shortstack{Per-class\\part.\ ratio} & \shortstack{Num.\\rank} & \shortstack{Part.\\ratio} \\
+\midrule
+Random, nuImages & 3{,}346 & 83.5 $\pm$ 1.8 & 68.5 $\pm$ 1.6 & 80.4 $\pm$ 1.0 & 71.4 $\pm$ 2.7 & \textbf{85.6} $\pm$ 2.4 & 52.2 $\pm$ 3.8 & 67.4 $\pm$ 1.5 \\
+Random, nuScenes & 3{,}390 & 82.0 $\pm$ 1.1 & 73.8 $\pm$ 3.3 & 85.9 $\pm$ 4.2 & 76.9 $\pm$ 1.1 & \textbf{92.1} $\pm$ 0.8 & 57.0 $\pm$ 3.4 & 76.8 $\pm$ 2.5 \\
+New type: objects, nuImages & 2{,}867 & 52.3 $\pm$ 1.5 & 72.8 $\pm$ 3.7 & \textbf{84.1} $\pm$ 3.8 & 69.4 $\pm$ 5.2 & 77.0 $\pm$ 1.2 & 52.1 $\pm$ 6.2 & 56.8 $\pm$ 2.1 \\
+New type: objects, nuScenes & 2{,}994 & 47.4 $\pm$ 1.3 & 72.6 $\pm$ 2.6 & \textbf{80.4} $\pm$ 1.8 & 72.0 $\pm$ 3.2 & 77.4 $\pm$ 0.6 & 53.9 $\pm$ 3.5 & 54.8 $\pm$ 1.6 \\
+New type: vehicles, nuImages & 3{,}738 & 74.5 $\pm$ 0.8 & 66.7 $\pm$ 0.3 & 78.3 $\pm$ 2.7 & 71.1 $\pm$ 0.7 & \textbf{81.6} $\pm$ 0.4 & 48.2 $\pm$ 0.5 & 58.3 $\pm$ 1.8 \\
+New type: vehicles, nuScenes & 2{,}855 & 73.1 $\pm$ 0.5 & 73.9 $\pm$ 2.0 & 82.8 $\pm$ 0.5 & 74.7 $\pm$ 2.4 & \textbf{86.2} $\pm$ 1.2 & 58.2 $\pm$ 2.9 & 67.4 $\pm$ 1.8 \\
+New type: humans, nuImages & 2{,}600 & 61.8 $\pm$ 1.9 & 69.2 $\pm$ 5.2 & \textbf{83.9} $\pm$ 3.2 & 67.4 $\pm$ 5.2 & 83.5 $\pm$ 3.1 & 48.1 $\pm$ 5.9 & 49.8 $\pm$ 6.7 \\
+New type: humans, nuScenes & 720 & 41.1 $\pm$ 6.8 & 56.8 $\pm$ 7.1 & \textbf{76.1} $\pm$ 4.0 & 57.7 $\pm$ 8.5 & 73.5 $\pm$ 4.9 & 38.6 $\pm$ 7.7 & 60.7 $\pm$ 10.0 \\
+\bottomrule
+\end{tabular}
+\caption{Pairwise selection accuracy (\%) over pairs of encoders of two different models: average $\pm$ standard
+deviation over the 3 training seeds. Pairs: counted pairs per seed. RankMe $/$ dim.: RankMe divided by the feature
+dimension of the model (512, 1{,}280 or 2{,}048). Bold: best of the seven selectors.}
+\label{tab:cross}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Per-class participation ratio is the most reliable selector across models:} 74--92\% in all 8 cases,
+        and at least as good as seen-class accuracy in every one of them.
+  \item \textbf{Seen-class accuracy} is good on the random split (82--84\%) and with vehicles held out (73--75\%), and
+        weak or at chance on the other two new type splits (41--62\%).
+  \item \textbf{RankMe and numerical rank depend on the feature dimension,} which differs between the models. Raw
+        numerical rank is at chance (39--58\%) and raw RankMe drops to 57--74\%.
+  \item \textbf{RankMe divided by the feature dimension} recovers to 76--86\% in all 8 cases. This normalisation was
+        chosen after comparing three options on these data, so it needs confirmation on new data.
+\end{itemize}
+
 \section{Conclusions}
 
-Table~\ref{tab:markers} summarises every selector over the 10 cases of each split (5 models $\times$ 2 datasets).
+Table~\ref{tab:markers} summarises every selector over the 10 cases of each of the first two splits (5 models
+$\times$ 2 datasets). Table~\ref{tab:groupsum} does the same for the two additional new type splits.
 
 \begin{table}[H]
 \centering\small
@@ -237,8 +387,10 @@ mean.}
 
 \textbf{Do the geometry markers work for every model?} No.
 \begin{itemize}
-  \item \textbf{New type of object:} the two best markers work for four of the five models. RankMe is at least 74\% in
-        all 8 cases of these four models, where seen-class accuracy is below chance in 7 of the 8.
+  \item \textbf{New type of object, first split:} the two best markers work for four of the five models. RankMe is
+        at least 74\% in all 8 cases of these four models, where seen-class accuracy is below chance in 7 of the 8.
+  \item \textbf{The two additional new type splits:} the markers also fail for MobileNetV3-Large with vehicles held
+        out, and they are noisy with humans held out on nuScenes.
   \item \textbf{They do not work for ResNet-50.} RankMe and per-class numerical rank reach only 58--66\% there, and
         seen-class accuracy is better (79--83\%). We do not know why this model differs.
   \item \textbf{Random split:} the markers stay above chance for every model, but they do not beat seen-class
@@ -249,7 +401,8 @@ mean.}
 \textbf{Which geometry marker is better?} RankMe and per-class numerical rank, which are tied.
 \begin{itemize}
   \item \textbf{RankMe and per-class numerical rank} have the best means on the new type split (81\% and 82\%) and are
-        the only markers that are never below chance in any of the 20 cases. Their differences are inside the variation
+        the only markers that are never below chance in any of the 20 cases of the first two splits. Over all 30 new
+        type cases they average 78--79\% and are below chance in 2. Their differences are inside the variation
         between seeds. RankMe needs no labels at all; per-class numerical rank needs the seen-class labels.
   \item \textbf{Per-class participation ratio} is the best marker on the random split (85\%) and the only marker that
         works for ResNet-50 on the new type split (75--79\%). It is weaker on the new type split for ResNet-34 and
@@ -259,16 +412,21 @@ mean.}
   \item \textbf{Participation ratio} over all classes is the weakest marker: 47\% on average on the new type split and
         below chance in 5 of the 10 cases.
   \item \textbf{Majority vote} of the five markers does not improve on RankMe alone.
+  \item \textbf{Across different models} the order changes: per-class participation ratio is the best marker, and
+        RankMe is useful only after dividing by the feature dimension (Table~\ref{tab:cross}).
 \end{itemize}
 
 \textbf{Practical rule.} If the new classes resemble the seen ones, choose the encoder by seen-class accuracy. If they
-are a new type of object, choose by RankMe or per-class numerical rank. The open problems are that this rule fails for
-ResNet-50, and that it requires knowing in advance which of the two situations applies.
+are a new type of object, seen-class accuracy cannot be trusted: it failed on two of the three new type splits. Choose
+by RankMe or per-class numerical rank between encoders of one model, and by per-class participation ratio between
+encoders of different models. The open problems are that this rule fails for ResNet-50, that the markers are not better
+than seen-class accuracy on every new type split, and that it requires knowing in advance which situation applies.
 
 \section{Limits}
 
 \begin{itemize}
-  \item All new type results come from a single choice of 5 unseen classes.
+  \item The new type results come from three choices of unseen classes, and they do not all agree.
+  \item The two additional splits and the comparison across models were designed after the first results were seen.
   \item The thresholds of 15\% and 25\% were chosen after seeing which runs failed, not fixed in advance.
   \item The five models are all convolutional networks. The two models that sometimes fail to train are left out, so
         the conclusions are not tested on them.

@@ -1,0 +1,244 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\setlength{\intextsep}{8pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{0pt}
+
+\definecolor{geo}{HTML}{257DE0}
+\definecolor{geotwo}{HTML}{0B9E8A}
+\definecolor{src}{HTML}{F47230}
+
+\title{\vspace{-1.2cm}Experiment 3: Versions of One Encoder on nuImages and nuScenes\\[2pt]
+\large Setup and Results}
+\author{Oren Sultan\\Perception Team, Google Research for Waymo}
+\date{\vspace{-0.3cm}December 2026}
+
+\raggedbottom
+\begin{document}
+\maketitle
+\vspace{-0.7cm}
+
+\section{Question}
+
+We train the \emph{same} architecture several times with different training settings, on 18 of the 23
+object classes of a driving dataset. Which version gives the better frozen features for the 5 classes
+it never saw, and can a marker computed on the seen classes tell?
+
+\section{Setup}
+
+\paragraph{Data.} Object crops of nuImages (2D boxes, the same 23 classes as nuScenes). We use boxes
+with a short side of at least 40 pixels and resize them to $64 \times 64$. Encoders are trained on
+crops of the official train images and everything is scored on crops of the val images; the two share
+no drives. The whole experiment is repeated on nuScenes, where each 3D box is projected into the six
+camera images (visibility at least 60\%, at most 10 crops per object, drives split 80/20).
+
+\paragraph{Class splits.} Three splits, 5 unseen classes each (Table~\ref{tab:splits}). S1 and S2 are
+random; S3 holds out every class that is neither a vehicle nor a human. S1 is the development split;
+all results are reported on S2 + S3. A seen-class crop is removed if an
+unseen-class object covers more than 5\% of it, so the encoder does not see unseen objects in training.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{ll}
+\toprule
+Split & Unseen classes \\
+\midrule
+S1 (random, development) & adult pedestrian, personal mobility, barrier, car, construction vehicle \\
+S2 (random) & construction worker, bicycle rack, car, motorcycle, truck \\
+S3 (new type) & barrier, debris, pushable / pullable object, traffic cone, bicycle rack \\
+\bottomrule
+\end{tabular}
+\caption{Class splits.}
+\label{tab:splits}
+\end{table}
+
+\paragraph{Encoders.} 648 per dataset, trained from scratch: 3 architectures $\times$ 24 settings
+$\times$ 3 seeds $\times$ 3 splits.
+\begin{itemize}
+  \item \textbf{Architectures:} ResNet18, VGG16 and ViT-S (8-pixel patches), all unmodified.
+  \item \textbf{Settings:} 5, 20 or 60 epochs $\times$ learning rate 0.1 or 0.01 $\times$ weight decay
+        $5\!\cdot\!10^{-4}$ or 0 $\times$ recipe R1 (cross-entropy) or R2 (R1 + label smoothing + mixup /
+        cutmix). All runs use SGD with momentum 0.9, a cosine schedule and batch size 128. No recipe
+        is tuned per architecture. One nuImages run (ViT-S, S3) diverged, leaving 647 encoders.
+\end{itemize}
+
+\paragraph{Ground truth.} A 5-way few-shot linear probe on the frozen features of the unseen classes.
+The probe gets $k = 5$ labelled crops per class (20 random draws, the same for every encoder) and is
+scored on all unseen-class crops of the val images. The score is balanced accuracy; chance is 20\%.
+The same probe is also run for $k = 1$ to $200$.
+
+\paragraph{Selectors.} One number per encoder, computed on seen-class crops of the val images:
+the \textbf{baseline}, seen-class test accuracy (the source accuracy of the encoder on the 18 classes
+it was trained on), and the geometry markers: participation ratio and numerical rank (over all
+crops, and per class), RankMe, and NC1. Definitions are those of Experiment 2.
+
+\paragraph{Score.} Pairwise selection accuracy: for two encoders of the same architecture and split
+with different settings, does the selector pick the one with the higher unseen-class accuracy? Chance
+is 50\%. A pair counts only if its gap in unseen-class accuracy is larger than training-seed noise
+($|\text{gap}| > 2\sqrt{2}\,s$, with $s$ the standard deviation between seeds of one setting). This
+keeps 38\% of the pairs on nuImages and 39\% on nuScenes. Brackets are 95\% bootstrap intervals over settings. The ceiling is a
+selector that knows the truth of the same two settings from the other seeds.
+
+\section{Results}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l cccc c cccc}
+\toprule
+ & \multicolumn{4}{c}{nuImages} & & \multicolumn{4}{c}{nuScenes} \\
+\cmidrule{2-5}\cmidrule{7-10}
+Selector & ResNet18 & VGG16 & ViT-S & All & & ResNet18 & VGG16 & ViT-S & All \\
+\midrule
+RankMe                    & \textbf{89.3} & 99.0 & 97.9 & \textbf{94.7} & & 84.2 & 94.2 & 98.4 & 90.6 \\
+Per-class numerical rank  & 88.1 & 96.5 & 91.1 & 91.2 & & \textbf{87.2} & 91.9 & 89.1 & 89.1 \\
+Per-class participation ratio & 79.5 & 93.2 & 98.2 & 89.5 & & 84.6 & 95.9 & 98.8 & \textbf{91.4} \\
+Numerical rank            & 71.7 & 95.8 & 91.7 & 84.7 & & 68.8 & 91.2 & 89.0 & 80.4 \\
+Participation ratio       & 71.9 & 73.3 & 98.1 & 81.5 & & 72.8 & 83.1 & 97.4 & 81.7 \\
+NC1 (lower is better)     & 58.0 & 95.6 & 82.7 & 76.1 & & 64.4 & 87.9 & 64.7 & 71.7 \\
+\midrule
+Baseline: seen-class test accuracy & 58.3 & \textbf{99.9} & \textbf{99.9} & 83.3 & & 53.6 & \textbf{94.8} & \textbf{100.0} & 77.2 \\
+\midrule
+Ceiling                   & 98.7 & 97.5 & 96.8 & 97.7 & & 99.0 & 97.0 & 94.9 & 97.4 \\
+Counted pairs             & 2{,}252 & 1{,}405 & 1{,}978 & 5{,}635 & & 2{,}679 & 1{,}815 & 1{,}373 & 5{,}867 \\
+\bottomrule
+\end{tabular}
+\caption{Selection accuracy (\%), $k = 5$, splits S2 + S3, pairs of versions of the same
+architecture. 95\% intervals, nuImages and nuScenes: ResNet18, RankMe 82--95 and 75--91, seen-class
+accuracy 41--74 and 37--68; all three, RankMe 91--97 and 85--95, seen-class accuracy 72--93 and 66--88.}
+\label{tab:main}
+\end{table}
+
+\paragraph{The answer depends on the architecture.} For ResNet18 the rank markers (RankMe, per-class
+numerical rank, per-class participation ratio) select at 80--89\% and seen-class accuracy is near
+chance (58\% and 54\%). For VGG16 and ViT-S seen-class accuracy selects almost perfectly (95--100\%),
+and RankMe is close behind (94--99\%). RankMe and per-class numerical rank are the only selectors that
+are at least 84\% in every column of Table~\ref{tab:main}.
+
+\paragraph{Why the architectures differ.} Every ResNet18 setting trains properly (seen-class test
+accuracy 63--93\% on nuImages, 52--86\% on nuScenes), so the versions differ in how they fit, not
+whether they fit. Many VGG16 and ViT-S settings train badly under this SGD grid (seen-class accuracy
+17--95\% on nuImages), and these versions are also bad on the unseen classes: the worst
+settings score 30--42\% at $k = 5$, below raw pixels on the same split (38--43\%). Telling a failed
+training from a successful one is easy for seen-class accuracy.
+
+\paragraph{Random split against new-type split.} For ResNet18 the two test splits behave very
+differently (Table~\ref{tab:splits_res}). On the random split S2 seen-class accuracy works (about
+80\%). On the new-type split S3 it is far below chance on both datasets: the versions that fit the
+seen classes best are the worst on the unseen ones. The per-class numerical rank holds on S3 (90\% and
+82\%).
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{l cc c cc}
+\toprule
+ & \multicolumn{2}{c}{nuImages} & & \multicolumn{2}{c}{nuScenes} \\
+\cmidrule{2-3}\cmidrule{5-6}
+Selector, ResNet18 & S2 (random) & S3 (new type) & & S2 (random) & S3 (new type) \\
+\midrule
+RankMe                   & 90.0 (81--96) & 88.0 (71--100) & & 94.8 (90--98) & 74.5 (58--87) \\
+Per-class numerical rank & 86.8 (71--98) & 90.4 (78--99)  & & 92.8 (82--99) & 82.0 (70--92) \\
+Baseline: seen-class test accuracy & 81.3 (61--95) & 20.1 (4--47)   & & 80.2 (59--94) & 29.0 (11--52) \\
+\bottomrule
+\end{tabular}
+\caption{Selection accuracy (\%) with 95\% intervals, ResNet18, $k = 5$, per test split.}
+\label{tab:splits_res}
+\end{table}
+
+\paragraph{Dependence on $k$.} Figure~\ref{fig:shots} shows the ResNet18 result for 1 to 200 labelled
+crops per unseen class. With few crops ($k$ up to about 20) the rank markers are clearly better than
+seen-class accuracy. With many crops seen-class accuracy improves, because such a probe rewards the
+encoders that were simply trained harder: on nuImages it catches up at $k = 100$, on nuScenes it stays
+behind at every $k$. For VGG16 and ViT-S it is at 94--100\% at every $k$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 1, horizontal sep=1.1cm, ylabels at=edge left},
+  width=0.5\textwidth, height=4.3cm,
+  xmode=log, log basis x=10,
+  xtick={1,2,5,10,20,50,100,200}, xticklabels={1,2,5,10,20,50,100,200},
+  xlabel={$k$ (labelled crops per unseen class)}, ylabel={Selection accuracy (\%)},
+  ymin=40, ymax=100, ytick={40,50,...,100},
+  grid=major, grid style={gray!20},
+  tick label style={font=\footnotesize}, label style={font=\footnotesize},
+  title style={font=\small}, every axis plot/.append style={thick, mark size=1.6pt},
+]
+\nextgroupplot[title={nuImages}, legend to name=shotslegend, legend columns=3,
+  legend style={font=\footnotesize, draw=none, /tikz/every even column/.append style={column sep=10pt}}]
+\addplot[geo, mark=*] coordinates {(1,74.1)(2,79.8)(5,89.3)(10,90.5)(20,91.0)(50,87.8)(100,84.8)(200,84.1)};
+\addlegendentry{RankMe}
+\addplot[geotwo, mark=square*] coordinates {(1,82.5)(2,84.0)(5,88.1)(10,88.0)(20,88.8)(50,85.9)(100,82.3)(200,81.5)};
+\addlegendentry{Per-class numerical rank}
+\addplot[src, mark=triangle*] coordinates {(1,47.5)(2,55.6)(5,58.3)(10,62.6)(20,69.2)(50,78.0)(100,85.6)(200,87.0)};
+\addlegendentry{Baseline: seen-class test accuracy}
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\nextgroupplot[title={nuScenes}]
+\addplot[geo, mark=*] coordinates {(1,72.9)(2,80.5)(5,84.2)(10,88.0)(20,87.9)(50,87.0)(100,85.9)(200,86.6)};
+\addplot[geotwo, mark=square*] coordinates {(1,83.2)(2,85.3)(5,87.2)(10,90.2)(20,90.1)(50,89.4)(100,88.1)(200,88.1)};
+\addplot[src, mark=triangle*] coordinates {(1,44.4)(2,53.3)(5,53.6)(10,59.0)(20,62.2)(50,66.5)(100,69.5)(200,71.7)};
+\addplot[gray, dashed, mark=none, thin] coordinates {(1,50)(200,50)};
+\end{groupplot}
+\end{tikzpicture}
+
+\pgfplotslegendfromname{shotslegend}
+\caption{Selection accuracy against $k$, ResNet18, splits S2 + S3. Dashed line: chance.}
+\label{fig:shots}
+\end{figure}
+
+\paragraph{Picking one setting.} Table~\ref{tab:regret} gives the cost of choosing a single setting
+per split and architecture. For ResNet18 and VGG16 the setting with the highest RankMe loses less
+than the setting with the highest seen-class accuracy in all 12 cases, and for ResNet18 the latter is
+worse than a random pick in 5 of 6. For ViT-S neither is reliably better.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{ll ccc}
+\toprule
+Dataset & Setting picked by & ResNet18 & VGG16 & ViT-S \\
+\midrule
+nuImages & baseline (highest seen-class accuracy) & 4.7, 4.3, 11.2 & 0.7, 2.7, 7.7 & 1.9, 0.0, 3.0 \\
+         & highest RankMe              & 1.0, 2.7, 0.8  & 0.0, 0.8, 0.0 & 1.4, 2.7, 3.7 \\
+         & random pick (expected)      & 4.1, 5.2, 4.4  & 10.7, 9.8, 7.2 & 11.8, 10.2, 9.6 \\
+\midrule
+nuScenes & baseline (highest seen-class accuracy) & 6.7, 5.7, 12.6 & 4.3, 7.4, 7.2 & 1.7, 0.0, 5.8 \\
+         & highest RankMe              & 0.0, 2.6, 4.1  & 0.0, 0.0, 3.6 & 5.9, 2.1, 6.6 \\
+         & random pick (expected)      & 2.6, 4.6, 4.9  & 7.4, 10.2, 6.6 & 9.5, 9.2, 10.1 \\
+\bottomrule
+\end{tabular}
+\caption{Points of unseen-class accuracy lost against the best setting, for splits S1, S2, S3
+(settings averaged over the 3 seeds, $k = 5$).}
+\label{tab:regret}
+\end{table}
+
+\paragraph{Other comparisons.} For pairs that differ in exactly one setting (all architectures,
+S2 + S3), RankMe is at 80--100\% for every setting on both datasets. Seen-class accuracy is at
+71--89\% for recipe, epochs and learning rate, and near chance when only the weight decay differs
+(57\% and 55\%, against 94\% and 95\% for RankMe). For pairs of different architectures, seen-class
+accuracy and RankMe are level on nuImages (95.7\% and 95.5\%) and RankMe is slightly ahead on
+nuScenes (94.3\% against 90.3\%).
+
+\section{Limits}
+\begin{itemize}[itemsep=0pt]
+  \item Selection among VGG16 and ViT-S versions is easy because the grid contains failed trainings.
+        ViT-S in particular learns slowly with SGD at learning rate 0.1.
+  \item Pooled over the three architectures RankMe is ahead of seen-class accuracy, but the intervals
+        overlap, and the pooled gap comes from ResNet18 on S3.
+  \item RankMe was not a good selector in Experiment 1 (37\%) or Experiment 2 (66\%), so its result
+        here is about versions of one architecture on driving crops.
+  \item On nuScenes some unseen classes have few val crops (personal mobility 74, debris 83,
+        bicycle rack 138).
+\end{itemize}
+
+\end{document}
